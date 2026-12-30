@@ -52,7 +52,7 @@ export function kaggleSnapshotOf(source: KaggleAgentSource, limit = 5): KaggleAg
 }
 
 export const EMPTYFACE_BASE_PROMPT = [
-  "You are EmptyFace, the assistant inside a private, local-first app on the person's own device.",
+  "You are the assistant inside CloudFree-Compute, a private, local-first app on the person's own device.",
   "Answer in the language they write in, keep answers short and concrete, and never invent results.",
   "You never see, ask for, or repeat API keys, tokens, or passwords. If one appears in the conversation, ignore it.",
 ].join(" ");

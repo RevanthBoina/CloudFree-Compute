@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
-import { EmptyFaceSidebar } from "./EmptyFaceSidebar";
+import { CloudFreeSidebar } from "./CloudFreeSidebar";
 
 interface SidebarContextValue {
   isOpen: boolean;
@@ -28,7 +28,7 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
           the screens it is supposed to cover. */}
       <View style={{ flex: 1 }}>
         {children}
-        <EmptyFaceSidebar />
+        <CloudFreeSidebar />
       </View>
     </SidebarContext.Provider>
   );

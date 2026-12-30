@@ -146,7 +146,7 @@ export function slugForTitle(title: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 50) || "emptyface-run"
+      .slice(0, 50) || "cloudfree-compute-run"
   );
 }
 
@@ -154,7 +154,7 @@ export function slugForTitle(title: string): string {
 export function notebookTemplate(notebookRef: string, language: "python" | "r"): string {
   if (language === "r") {
     return `info <- c(
-  "EmptyFace run from Kaggle compute",
+  "CloudFree-Compute run from Kaggle compute",
   paste("notebook:", "${notebookRef}"),
   paste("ran_at:", format(Sys.time(), tz = "UTC")),
   R.version.string
@@ -167,8 +167,8 @@ report <- c(
   "}"
 )
 
-writeLines(report, "emptyface-report.json")
-writeLines(info, "emptyface-log.txt")
+writeLines(report, "cloudfree-report.json")
+writeLines(info, "cloudfree-log.txt")
 cat(paste(info, collapse = "\\n"), "\\n")
 `;
   }
@@ -184,15 +184,15 @@ run = {
     "machine": platform.platform(),
 }
 
-with open("emptyface-report.json", "w", encoding="utf-8") as handle:
+with open("cloudfree-report.json", "w", encoding="utf-8") as handle:
     json.dump(run, handle, indent=2)
 
-with open("emptyface-log.txt", "w", encoding="utf-8") as handle:
-    handle.write("EmptyFace run from Kaggle compute\\n")
+with open("cloudfree-log.txt", "w", encoding="utf-8") as handle:
+    handle.write("CloudFree-Compute run from Kaggle compute\\n")
     for key, value in run.items():
         handle.write(f"{key}: {value}\\n")
 
-print("EmptyFace run finished")
+print("CloudFree-Compute run finished")
 print(json.dumps(run, indent=2))
 `;
 }

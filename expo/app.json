@@ -1,21 +1,17 @@
 {
   "expo": {
-    "name": "EmptyFace",
-    "slug": "empty-face",
+    "name": "CloudFree-Compute",
+    "slug": "cloudfree-compute",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "scheme": "emptyface",
-    "platforms": [
-      "ios",
-      "android",
-      "web"
-    ],
+    "scheme": "cloudfreecompute",
+    "platforms": ["ios", "android", "web"],
     "ios": {
       "supportsTablet": false,
       "requireFullScreen": true,
-      "bundleIdentifier": "com.emptyface.app"
+      "bundleIdentifier": "com.cloudfreecompute.app"
     },
     "web": {
       "bundler": "metro",
@@ -32,7 +28,7 @@
       "expo-secure-store"
     ],
     "android": {
-      "package": "com.emptyface.app"
+      "package": "com.cloudfreecompute.app"
     }
   }
 }

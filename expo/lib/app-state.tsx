@@ -145,6 +145,7 @@ interface AppStateContextValue {
   removeKaggleArtifact(id: string): void;
 }
 
+// The key keeps the old name on purpose: it is how existing on-device data is found.
 const STORAGE_KEY = "emptyface.local-state.v1";
 const initialState: AppState = {
   version: 1,

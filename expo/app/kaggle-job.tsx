@@ -340,7 +340,7 @@ export default function KaggleJobScreen() {
         {!signedIn ? (
           <SignInNotice
             className="mt-4"
-            detail="You’re signed out of EmptyFace. Sign in to check this run, load its log and save its files."
+            detail="You’re signed out of CloudFree-Compute. Sign in to check this run, load its log and save its files."
           />
         ) : null}
 
@@ -361,7 +361,7 @@ export default function KaggleJobScreen() {
                 <Text className="mt-1 text-sm leading-5 text-muted-foreground">
                   {job.sessionId
                     ? "Kaggle stops the session it is running now."
-                    : "Kaggle stops a session only by the id it gives a live run. EmptyFace will look for one; if Kaggle has none, the notebook page is the way to stop it."}
+                    : "Kaggle stops a session only by the id it gives a live run. CloudFree-Compute will look for one; if Kaggle has none, the notebook page is the way to stop it."}
                 </Text>
                 <View className="mt-3 flex-row gap-2">
                   <Pressable

@@ -98,7 +98,7 @@ function fakeRuntime(): KaggleToolRuntime {
 describe("links the sidebar puts in front of everyone", () => {
   it("only navigates to screens this app has", async () => {
     const source = await readFile(
-      path.join(APP_DIR, "../components/navigation/EmptyFaceSidebar.tsx"),
+      path.join(APP_DIR, "../components/navigation/CloudFreeSidebar.tsx"),
       "utf8",
     );
     // Both shapes the drawer navigates with: `router.navigate("…")` and the `go("…")` helper for destinations.

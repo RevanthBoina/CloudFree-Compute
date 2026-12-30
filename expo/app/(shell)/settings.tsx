@@ -200,7 +200,7 @@ export default function SettingsScreen() {
 
         <Section label="About">
           <Row
-            label="EmptyFace"
+            label="CloudFree-Compute"
             detail="Kaggle compute and your own AI provider, on the device you hold."
             icon="info.circle"
             android="info"

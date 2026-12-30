@@ -1,6 +1,7 @@
 import { createSecureCredentialStore, SecureStorageUnavailableError } from "./secure-credential";
 
 // The chat provider's key is one small secret on this device; the store keeps it in the encrypted keychain.
+// Old name kept on purpose, so an existing provider key is still found.
 const store = createSecureCredentialStore("emptyface.openai-compatible-key");
 
 export class SecureKeyStorageError extends Error {

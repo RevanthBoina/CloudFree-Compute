@@ -154,7 +154,7 @@ export default function KaggleScreen() {
               {!signedIn ? (
                 <SignInNotice
                   className="mb-4"
-                  detail="You’re signed out of EmptyFace. Sign in to start runs, check on them and save their files. Your Kaggle key is still on this device."
+                  detail="You’re signed out of CloudFree-Compute. Sign in to start runs, check on them and save their files. Your Kaggle key is still on this device."
                 />
               ) : null}
               <View className="rounded-card bg-card p-4">
@@ -205,7 +205,7 @@ export default function KaggleScreen() {
                 onPress={() => router.push("/")}
                 disabled={busy}
               >
-                Ask EmptyFace in Chat
+                Ask CloudFree-Compute in Chat
               </Button>
               <Text className="mt-2 px-1 text-[13px] leading-5 text-muted-foreground">
                 In Chat, the assistant can write the notebook, start it, follow its log and save its
@@ -259,7 +259,7 @@ export default function KaggleScreen() {
                     {activeRuns === 1
                       ? "One run is still going."
                       : `${activeRuns} runs are still going.`}{" "}
-                    EmptyFace checks Kaggle for you.
+                    CloudFree-Compute checks Kaggle for you.
                   </Text>
                 ) : null}
               </View>
@@ -311,7 +311,7 @@ export default function KaggleScreen() {
               </Text>
               <SignInNotice
                 className="mt-5"
-                detail="EmptyFace passes your requests to Kaggle through your account, so sign in first. You’ll come straight back here to connect Kaggle."
+                detail="CloudFree-Compute passes your requests to Kaggle through your account, so sign in first. You’ll come straight back here to connect Kaggle."
               />
             </View>
           ) : (
@@ -320,9 +320,9 @@ export default function KaggleScreen() {
                 Run notebooks on your own Kaggle account
               </Text>
               <Text className="mt-2 text-[15px] leading-5 text-muted-foreground">
-                Kaggle does not offer app sign-in for this, so EmptyFace connects with an API token
-                you create. Your key stays on this device, and every run uses your account's own GPU
-                and CPU quota.
+                Kaggle does not offer app sign-in for this, so CloudFree-Compute connects with an
+                API token you create. Your key stays on this device, and every run uses your
+                account's own GPU and CPU quota.
               </Text>
 
               <View className="mt-5 rounded-card bg-card p-4">
@@ -386,7 +386,7 @@ export default function KaggleScreen() {
               <Text className="mt-3 text-[13px] leading-5 text-muted-foreground">
                 {Platform.OS === "web"
                   ? "In this browser preview the key is kept in memory and is cleared when the page reloads."
-                  : "The key is stored in this device's encrypted storage. It is sent to EmptyFace's server only when you ask it to talk to Kaggle, and is never saved there."}
+                  : "The key is stored in this device's encrypted storage. It is sent to CloudFree-Compute's server only when you ask it to talk to Kaggle, and is never saved there."}
               </Text>
 
               {error ? (

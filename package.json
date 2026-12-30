@@ -1,5 +1,7 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "cloudfree-compute",
+  "description": "A private, local-first AI studio: chat with your own provider and run image and video presets on your own Kaggle compute.",
+  "license": "MIT",
   "private": true,
   "sideEffects": false,
   "type": "module",

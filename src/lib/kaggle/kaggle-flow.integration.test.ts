@@ -196,7 +196,7 @@ describe("Kaggle adapter over real HTTP", () => {
       idempotencyKey: "attempt-0001",
       spec: {
         notebook: { owner: "demoowner", slug: "demo-notebook" },
-        title: "EmptyFace run",
+        title: "CloudFree-Compute run",
         code: "print('hello')",
         language: "python",
         kernelType: "script",
@@ -212,7 +212,9 @@ describe("Kaggle adapter over real HTTP", () => {
     expect(job.job.versionLabel).toBe("v3");
     expect(job.job.notebookUrl).toBe("https://www.kaggle.com/code/demoowner/demo-notebook");
     const push = requests.find((seen) => seen.url === "/api/v1/kernels/push");
-    expect((push?.body as { newTitle?: string } | undefined)?.newTitle).toBe("EmptyFace run");
+    expect((push?.body as { newTitle?: string } | undefined)?.newTitle).toBe(
+      "CloudFree-Compute run",
+    );
   });
 
   it("answers a repeated submission with the run it already made", async () => {
@@ -222,7 +224,7 @@ describe("Kaggle adapter over real HTTP", () => {
       idempotencyKey: "attempt-repeat",
       spec: {
         notebook: { owner: "demoowner", slug: "demo-notebook" },
-        title: "EmptyFace run",
+        title: "CloudFree-Compute run",
         code: "print('hello')",
         language: "python" as const,
         kernelType: "script" as const,
@@ -248,7 +250,7 @@ describe("Kaggle adapter over real HTTP", () => {
       idempotencyKey: "attempt-foreign",
       spec: {
         notebook: { owner: "someoneelse", slug: "their-notebook" },
-        title: "EmptyFace run",
+        title: "CloudFree-Compute run",
         code: "print('hello')",
         language: "python",
         kernelType: "script",
@@ -318,7 +320,7 @@ describe("Kaggle adapter over real HTTP", () => {
   it("submits a spec with the run settings Kaggle expects", async () => {
     const pushed = await submitKernelVersion(CREDENTIAL, {
       notebook: { owner: "demoowner", slug: "demo-notebook" },
-      title: "EmptyFace run",
+      title: "CloudFree-Compute run",
       code: "print('hello')",
       language: "python",
       kernelType: "script",

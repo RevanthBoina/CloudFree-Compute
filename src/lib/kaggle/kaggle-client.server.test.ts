@@ -37,7 +37,7 @@ function json(body: unknown, status = 200): Response {
 function spec(overrides: Partial<KaggleSubmitSpec> = {}): KaggleSubmitSpec {
   return {
     notebook: NOTEBOOK,
-    title: "My EmptyFace run",
+    title: "My CloudFree-Compute run",
     code: "print('hello')",
     language: "python",
     kernelType: "script",
@@ -210,7 +210,7 @@ describe("submitting a version", () => {
     expect(calls[0]?.method).toBe("POST");
     expect(calls[0]?.body).toMatchObject({
       slug: "revanth/my-notebook",
-      newTitle: "My EmptyFace run",
+      newTitle: "My CloudFree-Compute run",
       text: "print('hello')",
       language: "python",
       kernelType: "script",

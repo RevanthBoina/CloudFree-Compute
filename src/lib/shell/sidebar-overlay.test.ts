@@ -11,14 +11,14 @@ describe("the sidebar overlay", () => {
   it("is mounted after the navigator, so it paints on top of every screen", async () => {
     const provider = await readFile(path.join(NAVIGATION_DIR, "SidebarProvider.tsx"), "utf8");
     const children = provider.indexOf("{children}");
-    const drawer = provider.indexOf("<EmptyFaceSidebar");
+    const drawer = provider.indexOf("<CloudFreeSidebar");
 
     expect(children).toBeGreaterThan(-1);
     expect(drawer).toBeGreaterThan(children);
   });
 
   it("is an overlay inside the app, not a modal window of its own", async () => {
-    const sidebar = await readFile(path.join(NAVIGATION_DIR, "EmptyFaceSidebar.tsx"), "utf8");
+    const sidebar = await readFile(path.join(NAVIGATION_DIR, "CloudFreeSidebar.tsx"), "utf8");
 
     // A modal owns its own window and can end up beneath the screens; the drawer must share their parent.
     expect(sidebar).not.toContain("<Modal");

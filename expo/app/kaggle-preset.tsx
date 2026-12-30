@@ -160,7 +160,7 @@ export default function KagglePresetScreen() {
           {!signedIn ? (
             <SignInNotice
               className="mb-5"
-              detail="You’re signed out of EmptyFace. Sign in to start this run; what you’ve entered here stays as it is."
+              detail="You’re signed out of CloudFree-Compute. Sign in to start this run; what you’ve entered here stays as it is."
             />
           ) : null}
 

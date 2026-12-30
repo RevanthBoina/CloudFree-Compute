@@ -9,6 +9,7 @@ export interface KaggleCredential {
   key: string;
 }
 
+// Old name kept on purpose: a renamed key would hide a key already saved on the device.
 const store = createSecureCredentialStore("emptyface.kaggle-credential");
 
 export class KaggleCredentialStorageError extends Error {

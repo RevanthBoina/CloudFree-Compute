@@ -22,7 +22,7 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const LOG_STREAM_TIMEOUT_MS = 15_000;
 const MAX_LOG_CHARACTERS = 200_000;
 const MAX_OUTPUT_PAGES = 5;
-const USER_AGENT = "EmptyFace/1.0 (Kaggle notebook client)";
+const USER_AGENT = "CloudFree-Compute/1.0 (Kaggle notebook client)";
 
 export interface KaggleCredentials {
   username: string;
@@ -358,7 +358,7 @@ function envelopeFailure(
 
 /**
  * A real authenticated Kaggle request: the account's own notebooks. Either Kaggle surface may answer, and only
- * a refusal from Kaggle itself counts as a bad key; an answer EmptyFace cannot read falls through to the other
+ * a refusal from Kaggle itself counts as a bad key; an answer CloudFree-Compute cannot read falls through to the other
  * surface and, if both are unreadable, is reported as such instead of blaming the user's token.
  */
 export async function verifyKaggleCredentials(
@@ -403,7 +403,7 @@ export async function verifyKaggleCredentials(
     throw new KaggleFailure(
       "unavailable",
       502,
-      "Kaggle answered the key check with a page EmptyFace could not read. Try again, then create a new token in Kaggle settings if it keeps happening.",
+      "Kaggle answered the key check with a page CloudFree-Compute could not read. Try again, then create a new token in Kaggle settings if it keeps happening.",
     );
   }
   throw new KaggleFailure(
