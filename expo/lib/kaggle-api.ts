@@ -34,20 +34,21 @@ export function describeKaggleFailure(error: unknown): string {
       const message = (body as { error: string }).error.trim();
       if (message) return message;
     }
-    if (error.status === 401) return "Sign in to EmptyFace to use Kaggle compute.";
+    if (error.status === 401) return "Sign in to CloudFree-Compute to use Kaggle compute.";
     if (error.status === 403) return "This account may not use that notebook.";
     if (error.status === 404) return "Kaggle no longer has that notebook or run.";
     if (error.status === 429) return "Too many Kaggle requests. Wait a minute, then try again.";
     if (error.status === 503)
       return "The server could not reach Kaggle. Check the connection and try again.";
-    if (error.status >= 500) return "EmptyFace could not finish that Kaggle request. Try again.";
+    if (error.status >= 500)
+      return "CloudFree-Compute could not finish that Kaggle request. Try again.";
     return "Kaggle did not accept that request. Check the details and try again.";
   }
   if (error instanceof Error) {
     if (error.name === "BackendUnavailableError") return error.message;
     if (error.name === "UpdateRequiredError") return error.message;
     if (/network|fetch/i.test(error.message)) {
-      return "Could not reach the EmptyFace server. Check the connection and try again.";
+      return "Could not reach the CloudFree-Compute server. Check the connection and try again.";
     }
   }
   return "Something went wrong talking to Kaggle. Try again.";

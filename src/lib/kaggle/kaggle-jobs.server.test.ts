@@ -32,7 +32,7 @@ function json(body: unknown, status = 200): Response {
 function spec(overrides: Record<string, unknown> = {}) {
   return {
     notebook: { owner: "revanth", slug: "my-notebook" },
-    title: "My EmptyFace run",
+    title: "My CloudFree-Compute run",
     code: "print('hello')",
     language: "python" as const,
     kernelType: "script" as const,
@@ -307,7 +307,7 @@ describe("explaining a permission refusal", () => {
   });
 
   it("keeps Kaggle's own words when the account's list comes back empty", async () => {
-    // An empty list under the name EmptyFace holds proves nothing, so nothing is claimed from it.
+    // An empty list under the name CloudFree-Compute holds proves nothing, so nothing is claimed from it.
     respond = (url) => (url.includes("/kernels/list") ? json([]) : refusal());
 
     const failure = await readRunStatus(CREDENTIAL, "revanth/helllo", "v1").catch(

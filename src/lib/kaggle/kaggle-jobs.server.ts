@@ -139,7 +139,7 @@ async function explainRefusal(
     return new KaggleFailure(
       "notFound",
       404,
-      `Kaggle lists this notebook as ${elsewhere}, but EmptyFace is connected as ${credential.username}. Reconnect with the Kaggle username ${elsewhere.split("/")[0]}, then start the run again.`,
+      `Kaggle lists this notebook as ${elsewhere}, but CloudFree-Compute is connected as ${credential.username}. Reconnect with the Kaggle username ${elsewhere.split("/")[0]}, then start the run again.`,
     );
   }
 
@@ -253,7 +253,7 @@ export async function submitRun(
   if (created && !isOwnedBy(created.owner, request.credential.username)) {
     throw apiError(
       409,
-      `Kaggle created this run under the account ${created.owner}, but EmptyFace is connected as ${request.credential.username}. Reconnect with the Kaggle username ${created.owner}, then submit again.`,
+      `Kaggle created this run under the account ${created.owner}, but CloudFree-Compute is connected as ${request.credential.username}. Reconnect with the Kaggle username ${created.owner}, then submit again.`,
     );
   }
   const target = created ?? notebook;

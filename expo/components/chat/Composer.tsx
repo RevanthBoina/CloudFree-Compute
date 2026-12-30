@@ -58,9 +58,9 @@ export function Composer({
       <View className="rounded-card border border-border bg-card px-2 pb-1 pt-1.5 shadow-sm dark:shadow-none">
         <View className="flex-row items-end gap-1">
           <TextInput
-            accessibilityLabel="Message EmptyFace"
+            accessibilityLabel="Message CloudFree-Compute"
             className="max-h-[88px] min-h-[36px] flex-1 px-2 py-1.5 text-[16px] text-foreground"
-            placeholder={hint ?? "Message EmptyFace…"}
+            placeholder={hint ?? "Message CloudFree-Compute…"}
             placeholderTextColor={colors.mutedForeground}
             value={draft}
             onChangeText={onChangeDraft}

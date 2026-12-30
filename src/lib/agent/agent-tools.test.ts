@@ -268,8 +268,8 @@ describe("kaggle_create_and_run_notebook", () => {
       runtime,
     );
 
-    expect(seen.created[0]?.title).toBe("EmptyFace run");
-    expect(seen.created[0]?.notebookRef).toBe("gpucalc/emptyface-run");
+    expect(seen.created[0]?.title).toBe("CloudFree-Compute run");
+    expect(seen.created[0]?.notebookRef).toBe("gpucalc/cloudfree-compute-run");
     expect(seen.created[0]?.accelerator).toBe("cpu");
     expect(seen.created[0]?.sessionTimeoutSeconds).toBe(1200);
   });

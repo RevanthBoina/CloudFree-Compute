@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
 import { Pressable, View } from "react-native";
 
-import { EmptyFaceMark } from "@/components/EmptyFaceMark";
+import { CloudFreeMark } from "@/components/CloudFreeMark";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 
@@ -14,12 +14,18 @@ export default function IntroductionScreen() {
     <View className="flex-1 items-center justify-center bg-background px-6">
       <View className="w-full max-w-[440px] items-start">
         <View className="flex-row items-center gap-3">
-          <EmptyFaceMark size={56} />
-          <Text className="text-[19px] font-semibold tracking-tight">EmptyFace</Text>
+          <CloudFreeMark size={56} />
+          <Text className="text-[19px] font-semibold tracking-tight">CloudFree-Compute</Text>
         </View>
-        <Text accessibilityRole="header" className="mb-2 mt-8 text-[30px] font-semibold tracking-tight">Your AI workspace</Text>
+        <Text
+          accessibilityRole="header"
+          className="mb-2 mt-8 text-[30px] font-semibold tracking-tight"
+        >
+          Your AI workspace
+        </Text>
         <Text className="text-[17px] leading-6 text-muted-foreground">
-          Chat with a text model you trust, and keep conversations on this device. No account is needed.
+          Chat with a text model you trust, and keep conversations on this device. No account is
+          needed.
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -27,7 +33,9 @@ export default function IntroductionScreen() {
           onPress={completeIntroduction}
           disabled={!ready}
         >
-          <Text className="font-semibold text-primary-foreground">{ready ? "Continue" : "Opening…"}</Text>
+          <Text className="font-semibold text-primary-foreground">
+            {ready ? "Continue" : "Opening…"}
+          </Text>
         </Pressable>
       </View>
     </View>

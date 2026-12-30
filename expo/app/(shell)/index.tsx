@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { EmptyFaceMark } from "@/components/EmptyFaceMark";
+import { CloudFreeMark } from "@/components/CloudFreeMark";
 import { Composer } from "@/components/chat/Composer";
 import { PickerSheet } from "@/components/chat/PickerSheet";
 import { QueueStrip } from "@/components/chat/QueueStrip";
@@ -268,7 +268,7 @@ export default function ChatScreen() {
     </View>
   ) : (
     <View className="flex-1 items-center justify-center px-7 pb-10">
-      <EmptyFaceMark size={48} />
+      <CloudFreeMark size={48} />
       <Text className="mt-5 text-center text-[22px] font-semibold">How can I help you today?</Text>
       <Text className="mt-2 max-w-[340px] text-center text-[15px] leading-5 text-muted-foreground">
         {state.provider
@@ -306,7 +306,7 @@ export default function ChatScreen() {
     >
       <View className="flex-1 bg-background">
         <AppBar
-          title="EmptyFace"
+          title="CloudFree-Compute"
           action={{
             label: "New chat",
             icon: "square.and.pencil",

@@ -59,9 +59,7 @@ function Row({ row }: { row: Row }) {
 
 /** A plain section label, the way the drawer the reference shows groups its list. */
 function SectionLabel({ label }: { label: string }) {
-  return (
-    <Text className="px-3 pb-1 pt-4 text-[15px] text-foreground">{label}</Text>
-  );
+  return <Text className="px-3 pb-1 pt-4 text-[15px] text-foreground">{label}</Text>;
 }
 
 function ConversationRow({
@@ -79,9 +77,7 @@ function ConversationRow({
 }) {
   const colors = useThemeColors();
   return (
-    <View
-      className={`flex-row items-center rounded-full ${active ? "bg-secondary" : ""}`}
-    >
+    <View className={`flex-row items-center rounded-full ${active ? "bg-secondary" : ""}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${conversation.title}`}
@@ -112,7 +108,7 @@ function ConversationRow({
   );
 }
 
-export function EmptyFaceSidebar() {
+export function CloudFreeSidebar() {
   const { isOpen, close } = useSidebar();
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();

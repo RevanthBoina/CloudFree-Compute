@@ -107,7 +107,7 @@ describe("a reply that runs a Kaggle command", () => {
     const { runtime: fake, created } = runtime();
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "Run my house prices notebook on a GPU." }],
       runtime: fake,
       stream: scripted(
@@ -131,7 +131,7 @@ describe("a reply that runs a Kaggle command", () => {
     expect(events).toEqual(["success:Starting notebook"]);
 
     // The first request carries the system prompt and the person's question; the second adds the tool exchange.
-    expect(seen[0]?.[0]).toEqual({ role: "system", content: "You are EmptyFace." });
+    expect(seen[0]?.[0]).toEqual({ role: "system", content: "You are CloudFree-Compute." });
     const second = seen[1] ?? [];
     const toolMessage = second.find((message) => message.role === "tool");
     expect(toolMessage?.tool_call_id).toBe("call_1");
@@ -145,7 +145,7 @@ describe("a reply that runs a Kaggle command", () => {
     const seen: ChatRequestMessage[][] = [];
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "keep going" }],
       runtime: fake,
       maxRounds: 3,
@@ -164,7 +164,7 @@ describe("a reply without commands", () => {
     const { runtime: fake, created } = runtime();
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "What is a dataframe?" }],
       runtime: fake,
       stream: scripted([[{ type: "text", text: "A table of columns." }]]),
@@ -182,7 +182,7 @@ describe("a reply without commands", () => {
     const { runtime: fake } = runtime();
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "hi" }],
       runtime: fake,
       stream: scripted([
@@ -211,7 +211,7 @@ describe("a command that fails", () => {
     const seen: ChatRequestMessage[][] = [];
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "how is it going?" }],
       runtime: fake,
       stream: scripted(
@@ -260,7 +260,7 @@ describe("credential safety in a turn", () => {
     });
 
     const result = await runAgentTurn({
-      systemPrompt: "You are EmptyFace.",
+      systemPrompt: "You are CloudFree-Compute.",
       messages: [{ role: "user", content: "status please" }],
       runtime: fake,
       stream: scripted(

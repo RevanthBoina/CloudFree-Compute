@@ -2,6 +2,7 @@
  * Browser preview storage for notebook outputs. The bytes live in IndexedDB, so a saved file survives a reload
  * the way the device store survives a restart, and a file is only reported as saved after the blob is stored.
  */
+// Old name kept on purpose: the database already on the browser holds the saved files.
 const DATABASE = "emptyface-kaggle-files";
 const STORE = "files";
 const PREFIX = "idb://";

@@ -22,7 +22,20 @@ declare const window: {
 // which follows the scheme in app.config.json, else app.json; the build's own
 // scheme is what opens the app.
 const APP_SCHEME_PATTERN = new RegExp("^[A-Za-z][A-Za-z0-9+.-]*$");
-const RESERVED_APP_SCHEMES = new Set<string>(["about","blob","data","exp+lovable","exp+lovable-internal","file","http","https","javascript","lovable","lovable-internal","vbscript"]);
+const RESERVED_APP_SCHEMES = new Set<string>([
+  "about",
+  "blob",
+  "data",
+  "exp+lovable",
+  "exp+lovable-internal",
+  "file",
+  "http",
+  "https",
+  "javascript",
+  "lovable",
+  "lovable-internal",
+  "vbscript",
+]);
 
 function appLink(): string {
   const scheme = Constants.expoConfig?.scheme;
@@ -32,7 +45,7 @@ function appLink(): string {
     first.length <= 128 &&
     APP_SCHEME_PATTERN.test(first) &&
     !RESERVED_APP_SCHEMES.has(first.toLowerCase());
-  return usable ? `${first}://oauth-callback` : "emptyface://oauth-callback";
+  return usable ? `${first}://oauth-callback` : "cloudfreecompute://oauth-callback";
 }
 
 const APP_LINK = appLink();
@@ -83,7 +96,11 @@ async function completeWebRedirect(): Promise<void> {
   setWebRedirectPending(false);
   const params = fragmentParams(window.location.href);
   if (!params.has("access_token") && !params.has("error")) return;
-  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
   // A sign-in that took too long still clears the tokens from the URL but stays signed out.
   if (!(Date.now() - Number(marker) < WEB_REDIRECT_MAX_AGE_MS)) return;
   const accessToken = params.get("access_token");
@@ -114,7 +131,9 @@ async function signInOnWeb(provider: "google" | "apple"): Promise<SignInResult> 
 }
 
 function randomState(): string {
-  return Array.from(Crypto.getRandomBytes(32), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(Crypto.getRandomBytes(32), (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 // The broker puts the session or the error in the returned link's fragment.
@@ -153,21 +172,37 @@ async function signInOnPhone(provider: "google" | "apple"): Promise<SignInResult
   // Never log the returned link: its fragment carries the session tokens.
   const params = fragmentParams(session.url);
   if (params.get("state") !== state) {
-    return { error: new NativeSignInError("state_mismatch", "Sign-in returned an unexpected response. Try again.") };
+    return {
+      error: new NativeSignInError(
+        "state_mismatch",
+        "Sign-in returned an unexpected response. Try again.",
+      ),
+    };
   }
   const authorizationError = params.get("error");
   if (authorizationError) {
     return {
-      error: new NativeSignInError("authorization_failed", params.get("error_description") || authorizationError),
+      error: new NativeSignInError(
+        "authorization_failed",
+        params.get("error_description") || authorizationError,
+      ),
     };
   }
   const accessToken = params.get("access_token");
   const refreshToken = params.get("refresh_token");
   if (!accessToken || !refreshToken) {
-    return { error: new NativeSignInError("authorization_failed", "Sign-in returned no session. Try again.") };
+    return {
+      error: new NativeSignInError(
+        "authorization_failed",
+        "Sign-in returned no session. Try again.",
+      ),
+    };
   }
   try {
-    const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    const { error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
     return { error };
   } catch (e) {
     return { error: e instanceof Error ? e : new Error(String(e)) };

@@ -8,7 +8,7 @@ import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-/** Kaggle requests go through the EmptyFace account, so a signed-out person gets the way in, not an error. */
+/** Kaggle requests go through the CloudFree-Compute account, so a signed-out person gets the way in, not an error. */
 export function SignInNotice({ detail, className }: { detail: string; className?: string }) {
   const colors = useThemeColors();
   return (

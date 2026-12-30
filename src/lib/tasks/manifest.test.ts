@@ -23,9 +23,9 @@ const imageManifest = () =>
 describe("building a manifest", () => {
   it("keeps what the run needs and names its output", () => {
     const manifest = imageManifest();
-    expect(manifest?.outputName).toBe("emptyface.png");
+    expect(manifest?.outputName).toBe("cloudfree.png");
     expect(manifest?.params).toEqual({ aspect: "16:9", count: 2 });
-    expect(outputNameFor("video")).toBe("emptyface.mp4");
+    expect(outputNameFor("video")).toBe("cloudfree.mp4");
   });
 
   it("refuses a run with nothing to make", () => {
@@ -92,6 +92,6 @@ describe("handing the manifest to the notebook", () => {
     const code = presetNotebook(manifest);
     expect(code).toContain("frames = 65");
     expect(code).toContain("export_to_video");
-    expect(code).toContain("emptyface.mp4");
+    expect(code).toContain("cloudfree.mp4");
   });
 });

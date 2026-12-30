@@ -482,7 +482,9 @@ async function createAndRun(
 
   const rawTitle = stringArg(record, "title")?.trim() ?? "";
   const title =
-    rawTitle.length >= 5 ? rawTitle.slice(0, 100) : `${rawTitle || "EmptyFace"} run`.slice(0, 100);
+    rawTitle.length >= 5
+      ? rawTitle.slice(0, 100)
+      : `${rawTitle || "CloudFree-Compute"} run`.slice(0, 100);
   const language = record["language"] === "r" ? "r" : "python";
   const accelerator =
     record["accelerator"] === "gpu" ? "gpu" : record["accelerator"] === "tpu" ? "tpu" : "cpu";

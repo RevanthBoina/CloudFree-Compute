@@ -44,7 +44,7 @@ export default function KaggleRunScreen() {
   const { ready, state, signedIn, saveKaggleJob } = useEmptyFaceState();
   const account = state.kaggle.account;
 
-  const [title, setTitle] = useState("EmptyFace run");
+  const [title, setTitle] = useState("CloudFree-Compute run");
   const [slug, setSlug] = useState("");
   const [code, setCode] = useState(() => notebookTemplate("", "python"));
   const [language, setLanguage] = useState<"python" | "r">("python");
@@ -253,7 +253,7 @@ export default function KaggleRunScreen() {
           {!signedIn ? (
             <SignInNotice
               className="mb-5"
-              detail="You’re signed out of EmptyFace. Sign in to submit this run; what you’ve entered here stays as it is."
+              detail="You’re signed out of CloudFree-Compute. Sign in to submit this run; what you’ve entered here stays as it is."
             />
           ) : null}
 
@@ -262,7 +262,7 @@ export default function KaggleRunScreen() {
             accessibilityLabel="Notebook title"
             value={title}
             onChangeText={setTitle}
-            placeholder="EmptyFace run"
+            placeholder="CloudFree-Compute run"
             autoCapitalize="sentences"
           />
           <Text className="mt-2 text-[13px] leading-5 text-muted-foreground">
@@ -381,7 +381,7 @@ export default function KaggleRunScreen() {
             className={`mt-2 text-[13px] leading-5 ${datasetIssue ? "text-destructive" : "text-muted-foreground"}`}
           >
             {datasetIssue ??
-              "Attached datasets appear in the run under /kaggle/input. Datasets are read-only here: EmptyFace attaches the ones you already have and never creates, edits or deletes them."}
+              "Attached datasets appear in the run under /kaggle/input. Datasets are read-only here: CloudFree-Compute attaches the ones you already have and never creates, edits or deletes them."}
           </Text>
 
           <View className="mb-2 mt-5 flex-row items-center justify-between">
@@ -457,8 +457,8 @@ export default function KaggleRunScreen() {
             {busy ? "Submitting to Kaggle…" : "Submit run"}
           </Button>
           <Text className="mt-3 text-[13px] leading-5 text-muted-foreground">
-            Submitting pushes a new version to your account and queues it. EmptyFace cannot start it
-            sooner or hold a place in Kaggle's queue.
+            Submitting pushes a new version to your account and queues it. CloudFree-Compute cannot
+            start it sooner or hold a place in Kaggle's queue.
           </Text>
         </ScrollView>
       </View>

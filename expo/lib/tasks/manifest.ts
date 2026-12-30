@@ -51,7 +51,7 @@ export function videoParams(seconds: unknown, aspect: unknown): VideoParams {
 }
 
 export function outputNameFor(task: TaskKind): string {
-  return task === "image" ? "emptyface.png" : "emptyface.mp4";
+  return task === "image" ? "cloudfree.png" : "cloudfree.mp4";
 }
 
 /** A manifest, or null when a field could not be read as itself. Nothing is defaulted in a saved record. */
