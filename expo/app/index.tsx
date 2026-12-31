@@ -24,12 +24,12 @@ export default function IntroductionScreen() {
           Your AI workspace
         </Text>
         <Text className="text-[17px] leading-6 text-muted-foreground">
-          Chat with a text model you trust, and keep conversations on this device. No account is
-          needed.
+          Chat with a text model you trust, run notebooks, and make images or video on your own
+          Kaggle compute. Conversations and files stay on this device — no account is needed.
         </Text>
         <Pressable
           accessibilityRole="button"
-          className="mt-8 min-h-[52px] w-full items-center justify-center rounded-control bg-primary active:opacity-85"
+          className="mt-8 min-h-[52px] w-full items-center justify-center rounded-control bg-primary active:opacity-85 disabled:opacity-50"
           onPress={completeIntroduction}
           disabled={!ready}
         >

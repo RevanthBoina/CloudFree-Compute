@@ -53,12 +53,25 @@ export function PickerSheet({
     return () => subscription.remove();
   }, [onClose]);
 
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const target = globalThis as {
+      addEventListener?(type: string, listener: (event: { key?: string }) => void): void;
+      removeEventListener?(type: string, listener: (event: { key?: string }) => void): void;
+    };
+    const onKeyDown = (event: { key?: string }) => {
+      if (event.key === "Escape") onClose();
+    };
+    target.addEventListener?.("keydown", onKeyDown);
+    return () => target.removeEventListener?.("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 120, elevation: 30 }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Close ${title}`}
-        className="flex-1 bg-black/40"
+        className="flex-1 bg-scrim/40"
         onPress={onClose}
       />
       <Animated.View

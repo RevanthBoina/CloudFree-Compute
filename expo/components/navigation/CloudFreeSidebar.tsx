@@ -2,7 +2,7 @@
 // Rows lead to screens that exist — a destination appears here when its screen lands, never before.
 import { router } from "expo-router";
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -95,7 +95,7 @@ function ConversationRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={pinned ? `Unpin ${conversation.title}` : `Pin ${conversation.title}`}
-        className="min-h-[44px] min-w-[40px] items-center justify-center active:opacity-65"
+        className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
         onPress={onTogglePin}
       >
         <SymbolView
@@ -123,18 +123,21 @@ export function CloudFreeSidebar() {
   } = useEmptyFaceState();
 
   const slide = useRef(new Animated.Value(-1)).current;
+  const [mounted, setMounted] = useState(isOpen);
   const panelWidth = Math.min(PANEL_MAX_WIDTH, Math.round(width * PANEL_WIDTH_SHARE));
 
+  // Animate both in and out, unmounting only after the slide-out finishes.
   useEffect(() => {
-    if (!isOpen) {
-      slide.setValue(-1);
-      return;
-    }
-    Animated.timing(slide, {
-      toValue: 0,
-      duration: 200,
+    if (isOpen) setMounted(true);
+    const animation = Animated.timing(slide, {
+      toValue: isOpen ? 0 : -1,
+      duration: isOpen ? 200 : 180,
       useNativeDriver: true,
-    }).start();
+    });
+    animation.start(({ finished }) => {
+      if (finished && !isOpen) setMounted(false);
+    });
+    return () => animation.stop();
   }, [isOpen, slide]);
 
   useSidebarDismiss(isOpen, close);
@@ -193,12 +196,6 @@ export function CloudFreeSidebar() {
       },
     },
     {
-      key: "search",
-      label: "Search",
-      icon: "magnifyingglass",
-      onPress: () => go("/search"),
-    },
-    {
       key: "projects",
       label: "Projects",
       icon: "folder",
@@ -238,7 +235,7 @@ export function CloudFreeSidebar() {
   const accountName =
     accountEmail ?? (state.kaggle.account ? `@${state.kaggle.account.username}` : "This device");
 
-  if (!isOpen) return null;
+  if (!mounted) return null;
 
   return (
     // A sibling overlay painted after the navigator, not a modal: a modal's own window can end up beneath the
@@ -285,7 +282,7 @@ export function CloudFreeSidebar() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close menu"
-              className="min-h-[44px] min-w-[40px] items-center justify-center active:opacity-65"
+              className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
               onPress={close}
             >
               <SymbolView {...symbolProps("xmark")} size={17} tintColor={colors.mutedForeground} />
@@ -380,9 +377,17 @@ export function CloudFreeSidebar() {
               onPress={() => go("/account")}
             >
               <View className="h-8 w-8 items-center justify-center rounded-full bg-secondary">
-                <Text className="text-[13px] font-semibold text-foreground">
-                  {accountName.slice(0, 1).toUpperCase()}
-                </Text>
+                {accountEmail || state.kaggle.account ? (
+                  <Text className="text-[13px] font-semibold text-foreground">
+                    {accountName.slice(0, 1).toUpperCase()}
+                  </Text>
+                ) : (
+                  <SymbolView
+                    {...symbolProps("person.crop.circle", { android: "account_circle" })}
+                    size={22}
+                    tintColor={colors.mutedForeground}
+                  />
+                )}
               </View>
               <Text className="flex-1 text-[14px] text-foreground" numberOfLines={1}>
                 {accountName}
@@ -409,12 +414,19 @@ export function CloudFreeSidebar() {
           </View>
         </Animated.View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close menu"
-          className="flex-1 bg-black/40"
-          onPress={close}
-        />
+        <Animated.View
+          style={{
+            flex: 1,
+            opacity: slide.interpolate({ inputRange: [-1, 0], outputRange: [0, 1] }),
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
+            className="flex-1 bg-scrim/40"
+            onPress={close}
+          />
+        </Animated.View>
       </View>
     </View>
   );

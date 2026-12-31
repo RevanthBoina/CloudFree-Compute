@@ -503,48 +503,44 @@ export default function ChatScreen() {
             ? "Ask a question, or let the agent run a notebook on your Kaggle account."
             : "Your new conversation is ready."
           : activeChatJob
-            ? "Starting…"
+            ? "Your Kaggle server is booting. Tap the status card to follow its log."
             : kaggle.account
               ? "Start the server to begin chatting."
               : "Connect your Kaggle API token to start chatting — no Hugging Face key needed."}
       </Text>
+      {state.provider ? (
+        <Text className="mt-3 rounded-full bg-secondary px-3 py-1.5 text-[12px] font-medium text-muted-foreground">
+          {composer.modelId ?? state.provider.modelId}
+        </Text>
+      ) : null}
       {!state.provider ? (
         <View className="mt-5 w-full max-w-[320px] gap-2.5">
           {activeChatJob ? (
-            <View className="rounded-card border border-border bg-card p-4">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open Kaggle server run"
-                className="flex-row items-center gap-3 active:opacity-80"
-                onPress={() =>
-                  router.push(`/kaggle-job?jobId=${encodeURIComponent(activeChatJob.jobId)}`)
-                }
-              >
-                <ActivityIndicator size="small" color={colors.primary} />
-                <View className="flex-1">
-                  <Text className="font-semibold text-foreground">
-                    {activeChatProgress?.note ??
-                      (activeChatJob.status === "queued" ? "Going to start…" : "One moment…")}
-                  </Text>
-                </View>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Stop Server"
-                disabled={stoppingServer}
-                className="mt-3 min-h-[38px] flex-row items-center justify-center gap-1.5 rounded-control bg-destructive/10 px-3 active:opacity-70 disabled:opacity-50"
-                onPress={() => void stopServer()}
-              >
-                <SymbolView
-                  {...symbolProps("pause.fill", { android: "pause" })}
-                  size={13}
-                  tintColor={colors.destructive}
-                />
-                <Text className="text-[13px] font-semibold text-destructive">
-                  {stoppingServer ? "Stopping…" : "Stop Server"}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open Kaggle server run"
+              accessibilityHint="Follow the boot log on Kaggle"
+              className="min-h-[56px] flex-row items-center gap-3 rounded-card border border-border bg-card px-4 active:bg-secondary"
+              onPress={() =>
+                router.push(`/kaggle-job?jobId=${encodeURIComponent(activeChatJob.jobId)}`)
+              }
+            >
+              <ActivityIndicator size="small" color={colors.primary} />
+              <View className="flex-1">
+                <Text className="font-semibold text-foreground" numberOfLines={2}>
+                  {activeChatProgress?.note ??
+                    (activeChatJob.status === "queued" ? "Going to start…" : "One moment…")}
                 </Text>
-              </Pressable>
-            </View>
+                <Text className="mt-0.5 text-[12px] text-muted-foreground">
+                  Tap to follow the log
+                </Text>
+              </View>
+              <SymbolView
+                {...symbolProps("chevron.right")}
+                size={16}
+                tintColor={colors.mutedForeground}
+              />
+            </Pressable>
           ) : kaggle.account && defaultChatPreset ? (
             <Button
               className="min-h-[50px]"
@@ -567,15 +563,6 @@ export default function ChatScreen() {
               {serverError}
             </Text>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            className="min-h-[36px] items-center justify-center"
-            onPress={() => router.push("/provider")}
-          >
-            <Text className="text-[13px] text-muted-foreground">
-              Or connect an OpenAI-compatible API
-            </Text>
-          </Pressable>
         </View>
       ) : null}
       {state.provider && kaggle.account ? (
@@ -617,23 +604,20 @@ export default function ChatScreen() {
         />
 
         {state.provider || activeChatJob ? (
-          <View className="flex-row items-center justify-between border-b border-border/60 bg-background px-4 py-1.5">
+          <View className="flex-row items-center justify-between border-hairline border-border/60 bg-background px-4">
             <View className="flex-row items-center gap-2">
               <View
-                className={`h-2 w-2 rounded-full ${state.provider ? "bg-emerald-500" : "bg-amber-500"}`}
+                className={`h-2 w-2 rounded-full ${state.provider ? "bg-success" : "bg-warning"}`}
               />
               <Text className="text-[12px] font-medium text-muted-foreground">
-                {state.provider
-                  ? "Live server"
-                  : activeChatProgress?.note ??
-                    (activeChatJob?.status === "queued" ? "Going to start…" : "Starting…")}
+                {state.provider ? "Live server" : "Starting…"}
               </Text>
             </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Stop Server"
               disabled={stoppingServer}
-              className="flex-row items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 active:opacity-70 disabled:opacity-50"
+              className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-destructive/10 px-3 active:opacity-70 disabled:opacity-50"
               onPress={() => void stopServer()}
             >
               <SymbolView
@@ -693,8 +677,7 @@ export default function ChatScreen() {
             onToggleThinking={() => setComposerSettings({ thinking: !composer.thinking })}
             onOpenModelPicker={() => setModelPicker(true)}
             onOpenModePicker={() => setModePicker(true)}
-            onConnectProvider={() => router.push("/provider")}
-            hint={state.provider ? null : "Connect a provider to begin"}
+            hint={null}
             issue={sendIssue}
             working={working}
           />
@@ -829,7 +812,7 @@ function EventCard({ event }: { event: ChatEvent }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Open ${event.title}`}
-            className="min-h-[32px] justify-center px-1 active:opacity-65"
+            className="min-h-[44px] justify-center px-1 active:opacity-65"
             onPress={() => router.push(href)}
           >
             <Text className="text-[12px] font-semibold text-primary">Open</Text>
@@ -923,7 +906,7 @@ function MessageRow({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={copied ? "Copied" : "Copy reply"}
-              className="min-h-[30px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
+              className="min-h-[44px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
               onPress={onCopy}
             >
               <SymbolView
@@ -943,7 +926,7 @@ function MessageRow({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Regenerate reply"
-                className="min-h-[30px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
+                className="min-h-[44px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
                 onPress={onRetry}
               >
                 <SymbolView

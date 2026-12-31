@@ -6,7 +6,7 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import { AppBar } from "@/components/navigation/AppBar";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState, type AppearanceMode } from "@/lib/app-state";
-import { formatBytes, isActiveStatus } from "@/lib/kaggle";
+import { formatBytes } from "@/lib/kaggle";
 import { useComposerClearance } from "@/lib/layout";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -85,7 +85,6 @@ export default function SettingsScreen() {
     useEmptyFaceState();
 
   const account = state.kaggle.account;
-  const activeRuns = state.kaggle.jobs.filter((job) => isActiveStatus(job.status)).length;
   const savedBytes = state.kaggle.artifacts.reduce((total, artifact) => total + artifact.bytes, 0);
   const version = Constants.expoConfig?.version;
 
@@ -118,35 +117,21 @@ export default function SettingsScreen() {
           />
         </Section>
 
-        <Section label="Connections">
+        <Section label="Integrations">
           <Row
-            label={state.provider ? "AI provider" : "Connect an AI provider"}
+            label="Plugins"
             detail={
-              state.provider
-                ? `${state.provider.modelId} · verified for text chat`
-                : "Use a compatible endpoint and model ID"
+              "Manage your AI provider and Kaggle compute connections in one place"
             }
-            icon={state.provider ? "checkmark.circle.fill" : "cloud"}
-            android={state.provider ? "check_circle" : "cloud"}
-            onPress={() => router.push("/provider")}
-          />
-          <Row
-            label={account ? "Kaggle compute" : "Connect Kaggle compute"}
-            detail={
-              account
-                ? activeRuns > 0
-                  ? `@${account.username} · ${activeRuns === 1 ? "1 run in progress" : `${activeRuns} runs in progress`}`
-                  : `@${account.username} · notebooks run on your own account`
-                : "Run notebooks on your own Kaggle account"
-            }
-            icon={account ? "checkmark.circle.fill" : "cpu"}
-            android={account ? "check_circle" : "memory"}
-            onPress={() => router.push("/kaggle")}
+            icon="puzzlepiece"
+            android="extension"
+            trailing={`${(state.provider ? 1 : 0) + (account ? 1 : 0)}/2`}
+            onPress={() => router.push("/plugins")}
           />
         </Section>
 
         <Section label="Appearance">
-          <View className="flex-row gap-2 px-5">
+          <View className="flex-row rounded-control bg-secondary p-1">
             {appearances.map((appearance) => {
               const selected = state.appearanceMode === appearance.value;
               return (
@@ -155,13 +140,15 @@ export default function SettingsScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                   className={`min-h-[44px] flex-1 items-center justify-center rounded-control px-2 ${
-                    selected ? "bg-primary" : "bg-secondary active:opacity-70"
+                    selected
+                      ? "border-hairline border-border bg-background shadow-sm dark:shadow-none"
+                      : "active:opacity-70"
                   }`}
                   onPress={() => setAppearanceMode(appearance.value)}
                 >
                   <Text
                     className={`text-sm font-medium ${
-                      selected ? "text-primary-foreground" : "text-foreground"
+                      selected ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >
                     {appearance.label}

@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { FlatList, Platform, Pressable, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { EmptyState } from "@/components/native";
@@ -15,6 +16,7 @@ import { useThemeColors } from "@/lib/theme";
 
 /** Projects this device holds. A project groups chats; its files stay in Library. */
 export default function ProjectsScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const barClearance = useComposerClearance();
   const { state, addProject } = useEmptyFaceState();
@@ -34,7 +36,10 @@ export default function ProjectsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <KeyboardAvoidingView
+      className="flex-1 bg-background"
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <AppBar
         title="Projects"
         action={{
@@ -48,7 +53,7 @@ export default function ProjectsScreen() {
         <View className="flex-row items-center gap-2 px-4 py-3">
           <TextInput
             accessibilityLabel="Project name"
-            className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground"
+            className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
             placeholder="Project name"
             placeholderTextColor={colors.mutedForeground}
             value={name}
@@ -57,6 +62,17 @@ export default function ProjectsScreen() {
             returnKeyType="done"
             autoFocus
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel new project"
+            className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
+            onPress={() => {
+              setName("");
+              setNaming(false);
+            }}
+          >
+            <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Create project"
@@ -78,7 +94,10 @@ export default function ProjectsScreen() {
         <FlatList
           data={summaries}
           keyExtractor={(item) => item.project.id}
-          contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? barClearance : 32 }}
+          contentContainerStyle={{
+            paddingBottom:
+              Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
+          }}
           ItemSeparatorComponent={() => <View className="ml-[56px] h-hairline bg-border" />}
           renderItem={({ item }) => (
             <Pressable
@@ -119,6 +138,6 @@ export default function ProjectsScreen() {
           )}
         />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

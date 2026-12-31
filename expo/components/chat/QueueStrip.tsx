@@ -18,7 +18,7 @@ export function QueueStrip({ active, onView }: { active: KaggleJob[]; onView(): 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${line}. Open Compute`}
-      className="mb-1.5 min-h-[32px] flex-row items-center gap-2 rounded-control bg-secondary px-3 py-1 active:opacity-70"
+      className="mb-1.5 min-h-[44px] flex-row items-center gap-2 rounded-control bg-secondary px-3 active:opacity-70"
       onPress={onView}
     >
       <SymbolView {...symbolProps("shippingbox")} size={13} tintColor={colors.primary} />

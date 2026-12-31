@@ -1,6 +1,7 @@
 // The ChatBAR: one line of message, one row of choices, and a send arrow. Compact by design — the conversation
 // above it is the screen, not the input box.
 import { SymbolView } from "expo-symbols";
+import type { ComponentProps, ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
@@ -22,7 +23,6 @@ export function Composer({
   onToggleThinking,
   onOpenModelPicker,
   onOpenModePicker,
-  onConnectProvider,
   hint,
   issue,
   working,
@@ -39,7 +39,6 @@ export function Composer({
   onToggleThinking(): void;
   onOpenModelPicker(): void;
   onOpenModePicker(): void;
-  onConnectProvider(): void;
   hint: string | null;
   issue: string | null;
   working: string | null;
@@ -80,8 +79,7 @@ export function Composer({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Stop generating"
-              hitSlop={6}
-              className="mb-1 min-h-[34px] min-w-[34px] items-center justify-center rounded-full bg-foreground active:opacity-80"
+              className="min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-foreground active:opacity-80"
               onPress={onStop}
             >
               <SymbolView
@@ -96,8 +94,7 @@ export function Composer({
               accessibilityLabel="Send message"
               accessibilityState={{ disabled: !canSend }}
               disabled={!canSend}
-              hitSlop={6}
-              className={`mb-1 min-h-[34px] min-w-[34px] items-center justify-center rounded-full ${
+              className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-full ${
                 canSend ? "bg-primary active:opacity-80" : "bg-secondary"
               }`}
               onPress={onSend}
@@ -111,51 +108,45 @@ export function Composer({
           )}
         </View>
 
-        <View className="flex-row flex-wrap items-center gap-1.5 pb-0.5 pl-1">
-          <Pressable
-            accessibilityRole="button"
+        <View className="flex-row flex-wrap items-center gap-x-0.5 pb-0.5 pl-0.5">
+          <Chip
+            label={modeLabel(settings.mode)}
             accessibilityLabel={`Mode, ${modeLabel(settings.mode)}`}
             accessibilityHint="Choose what this message should make"
-            className="min-h-[26px] flex-row items-center gap-1 rounded-full bg-secondary px-2 active:opacity-70"
             onPress={onOpenModePicker}
           >
-            <Text className="text-[12px] text-foreground">{modeLabel(settings.mode)}</Text>
             <SymbolView
               {...symbolProps("chevron.down", { android: "expand_more" })}
               size={10}
               tintColor={colors.mutedForeground}
             />
-          </Pressable>
+          </Chip>
           {providerConnected ? (
             <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Model, ${modelLabel(settings, providerModelId)}`}
-                accessibilityHint="Choose the model for your next message"
-                className="min-h-[26px] flex-row items-center gap-1 rounded-full bg-secondary px-2 active:opacity-70"
-                onPress={onOpenModelPicker}
-              >
-                <Text className="text-[12px] text-foreground" numberOfLines={1}>
-                  {settings.mode === "chat"
+              <Chip
+                label={
+                  settings.mode === "chat"
                     ? `Model: ${modelLabel(settings, providerModelId)}`
                     : settings.presetId
                       ? (findModel(settings.presetId)?.label ?? settings.presetId)
-                      : "Preset: Auto"}
-                </Text>
+                      : "Preset: Auto"
+                }
+                accessibilityLabel={`Model, ${modelLabel(settings, providerModelId)}`}
+                accessibilityHint="Choose the model for your next message"
+                onPress={onOpenModelPicker}
+              >
                 <SymbolView
                   {...symbolProps("chevron.down", { android: "expand_more" })}
                   size={10}
                   tintColor={colors.mutedForeground}
                 />
-              </Pressable>
+              </Chip>
               {settings.mode === "chat" ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ checked: settings.thinking }}
+                <Chip
+                  label="Thinking"
                   accessibilityLabel={settings.thinking ? "Thinking on" : "Thinking off"}
-                  className={`min-h-[26px] flex-row items-center gap-1 rounded-full px-2 active:opacity-70 ${
-                    settings.thinking ? "bg-primary/15" : "bg-secondary"
-                  }`}
+                  accessibilityState={{ checked: settings.thinking }}
+                  highlighted={settings.thinking}
                   onPress={onToggleThinking}
                 >
                   <SymbolView
@@ -163,29 +154,54 @@ export function Composer({
                     size={11}
                     tintColor={settings.thinking ? colors.primary : colors.mutedForeground}
                   />
-                  <Text
-                    className={`text-[12px] ${
-                      settings.thinking ? "font-medium text-primary" : "text-muted-foreground"
-                    }`}
-                  >
-                    Thinking
-                  </Text>
-                </Pressable>
+                </Chip>
               ) : null}
             </>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Connect a chat provider"
-              className="min-h-[26px] flex-row items-center gap-1 rounded-full bg-secondary px-2 active:opacity-70"
-              onPress={onConnectProvider}
-            >
-              <SymbolView {...symbolProps("link")} size={11} tintColor={colors.primary} />
-              <Text className="text-[12px] font-medium text-primary">Connect a provider</Text>
-            </Pressable>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
+  );
+}
+
+/** A 44pt hit area wrapping a compact visible pill. */
+function Chip({
+  label,
+  children,
+  highlighted = false,
+  onPress,
+  ...accessibility
+}: {
+  label: string;
+  children?: ReactNode;
+  highlighted?: boolean;
+  onPress(): void;
+} & Pick<
+  ComponentProps<typeof Pressable>,
+  "accessibilityLabel" | "accessibilityHint" | "accessibilityState"
+>) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      className="min-h-[44px] items-center active:opacity-70"
+      onPress={onPress}
+      {...accessibility}
+    >
+      <View
+        className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
+          highlighted ? "bg-primary/15" : "bg-secondary"
+        }`}
+      >
+        <Text
+          className={`text-[12px] ${
+            highlighted ? "font-medium text-primary" : "text-foreground"
+          }`}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        {children}
+      </View>
+    </Pressable>
   );
 }

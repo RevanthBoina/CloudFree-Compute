@@ -1,34 +1,16 @@
 import { router } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SymbolView } from "expo-symbols";
 
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { Text } from "@/components/ui/Text";
-import { useThemeColors } from "@/lib/theme";
 
 export default function DataPrivacyScreen() {
   const insets = useSafeAreaInsets();
-  const colors = useThemeColors();
 
   return (
     <View className="flex-1 bg-background">
-      <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to settings"
-          className="min-h-[44px] min-w-[44px] items-center justify-center"
-          onPress={() => router.back()}
-        >
-          <SymbolView
-            name={{ ios: "chevron.left", android: "arrow_back", web: "arrow_back" }}
-            size={22}
-            tintColor={colors.foreground}
-          />
-        </Pressable>
-        <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">
-          Data & privacy
-        </Text>
-      </View>
+      <SubHeader title="Data & privacy" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 28 }}
       >
@@ -43,7 +25,7 @@ export default function DataPrivacyScreen() {
           Signing in is optional. If you do, your email address and your conversations are stored in
           your CloudFree-Compute account so they appear on your other devices. Signing out removes
           them from this device. You can delete your account and every synced conversation at any
-          time from Profile, under Account.
+          time from Settings, under Account.
         </Text>
 
         <Text className="mb-2 mt-7 text-[17px] font-semibold">When you connect a model</Text>
