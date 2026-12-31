@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { Text } from "@/components/ui/Text";
@@ -14,6 +15,7 @@ import { useThemeColors } from "@/lib/theme";
  * reference image's extra entries wait until a notebook backs them.
  */
 export default function ModelsScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const barClearance = useComposerClearance();
 
@@ -21,7 +23,10 @@ export default function ModelsScreen() {
     <View className="flex-1 bg-background">
       <AppBar title="Models" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? barClearance : 32 }}
+        contentContainerStyle={{
+          paddingBottom:
+            Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
+        }}
       >
         <Text className="px-4 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
           Explore

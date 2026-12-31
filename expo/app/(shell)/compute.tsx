@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { StatusPill } from "@/components/kaggle/StatusPill";
 import { AppBar } from "@/components/navigation/AppBar";
@@ -48,6 +49,7 @@ function RunRow({ job }: { job: KaggleJob }) {
  * that finished. Session lists and remaining quota are not exposed by the account API, so they are not shown.
  */
 export default function ComputeScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const barClearance = useComposerClearance();
   const { state } = useEmptyFaceState();
@@ -79,7 +81,10 @@ export default function ComputeScreen() {
         }}
       />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? barClearance : 32 }}
+        contentContainerStyle={{
+          paddingBottom:
+            Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
+        }}
       >
         <Pressable
           accessibilityRole="button"
@@ -110,8 +115,11 @@ export default function ComputeScreen() {
             <Text className="px-4 pb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
               In progress
             </Text>
-            {summary.active.map((job) => (
-              <RunRow key={job.jobId} job={job} />
+            {summary.active.map((job, index) => (
+              <View key={job.jobId}>
+                {index > 0 ? <View className="ml-[52px] h-hairline bg-border" /> : null}
+                <RunRow job={job} />
+              </View>
             ))}
           </View>
         ) : null}
@@ -125,7 +133,12 @@ export default function ComputeScreen() {
               No run has finished on this device yet. Start one to see its status here.
             </Text>
           ) : (
-            summary.recent.map((job) => <RunRow key={job.jobId} job={job} />)
+            summary.recent.map((job, index) => (
+              <View key={job.jobId}>
+                {index > 0 ? <View className="ml-[52px] h-hairline bg-border" /> : null}
+                <RunRow job={job} />
+              </View>
+            ))
           )}
         </View>
 

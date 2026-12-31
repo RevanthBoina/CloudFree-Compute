@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { Text } from "@/components/ui/Text";
@@ -26,6 +27,7 @@ interface PluginRow {
  * listed, because a card that cannot be connected is worse than no card.
  */
 export default function PluginsScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const barClearance = useComposerClearance();
   const { state } = useEmptyFaceState();
@@ -64,16 +66,20 @@ export default function PluginsScreen() {
     <View className="flex-1 bg-background">
       <AppBar title="Plugins" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? barClearance : 32 }}
+        contentContainerStyle={{
+          paddingBottom:
+            Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
+        }}
       >
         <Text className="px-4 pb-3 pt-4 text-sm leading-5 text-muted-foreground">
           What this app can reach. Every connection is entered by you and kept on this device.
         </Text>
 
-        {rows.map((row) => (
-          <Pressable
-            key={row.key}
-            accessibilityRole="button"
+        {rows.map((row, index) => (
+          <View key={row.key}>
+            {index > 0 ? <View className="ml-[56px] h-hairline bg-border" /> : null}
+            <Pressable
+              accessibilityRole="button"
             accessibilityLabel={`${row.label}, ${row.connected ? "connected" : "not connected"}`}
             accessibilityHint={row.state}
             className="min-h-[64px] flex-row items-center gap-3 px-4 py-2 active:bg-secondary"
@@ -98,7 +104,8 @@ export default function PluginsScreen() {
               size={16}
               tintColor={colors.mutedForeground}
             />
-          </Pressable>
+            </Pressable>
+          </View>
         ))}
       </ScrollView>
     </View>
