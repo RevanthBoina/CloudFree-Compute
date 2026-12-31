@@ -272,7 +272,11 @@ export async function submitRun(
   // Kaggle answers a push with the ref it actually created. Using that ref, rather than the one that was asked
   // for, is what keeps the tracked run the same notebook every later call reads.
   const created = parseNotebookRef(pushed.ref);
-  if (created && request.credential.username && !isOwnedBy(created.owner, request.credential.username)) {
+  if (
+    created &&
+    request.credential.username &&
+    !isOwnedBy(created.owner, request.credential.username)
+  ) {
     throw apiError(
       409,
       `Kaggle created this run under the account ${created.owner}, but CloudFree-Compute is connected as ${request.credential.username}. Reconnect with the Kaggle username ${created.owner}, then submit again.`,
