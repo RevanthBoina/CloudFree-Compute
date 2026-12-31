@@ -156,3 +156,16 @@
     color: var(--color-foreground);
   }
 }
+
+/* Respect the OS reduce-motion setting: CSS-driven motion stops, layout does not change.
+   The phone app honours the same preference natively (expo/lib/motion.ts). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
