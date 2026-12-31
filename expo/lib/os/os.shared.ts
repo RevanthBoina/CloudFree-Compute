@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { OSActionHandler, OSConfig, OSInvocation } from "./os.types";
+import type { OSActionHandler, OSConfig, OSInvocation, OSSource } from "./os.types";
 
 type ActionInvocation = Extract<OSInvocation, { kind: "action" }>;
 
@@ -25,13 +25,19 @@ export async function isPublishedRoute(route: string): Promise<boolean> {
   return routes.has(route);
 }
 
+function contextOf(invocation: ActionInvocation): { source: OSSource; value?: boolean } {
+  return invocation.value === undefined
+    ? { source: invocation.source }
+    : { source: invocation.source, value: invocation.value };
+}
+
 export function deliverAction(invocation: ActionInvocation) {
   if (handlers.size === 0) {
     waiting.push(invocation);
     return;
   }
   for (const handler of handlers) {
-    handler(invocation.id, { source: invocation.source, value: invocation.value });
+    handler(invocation.id, contextOf(invocation));
   }
 }
 
@@ -39,7 +45,7 @@ export function deliverAction(invocation: ActionInvocation) {
 export function onOSAction(handler: OSActionHandler): () => void {
   handlers.add(handler);
   for (const invocation of waiting.splice(0)) {
-    handler(invocation.id, { source: invocation.source, value: invocation.value });
+    handler(invocation.id, contextOf(invocation));
   }
   return () => {
     handlers.delete(handler);
