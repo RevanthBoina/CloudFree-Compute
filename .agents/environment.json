@@ -1,0 +1,13 @@
+{
+  "install": "if [ -x \"$HOME/.bun/bin/bun\" ]; then export PATH=\"$HOME/.bun/bin:$PATH\"; fi; VER=$(bun -v 2>/dev/null || echo 0.0.0); MAJ=${VER%%.*}; REST=${VER#*.}; MIN=${REST%%.*}; if [ \"${MAJ:-0}\" -lt 1 ] || { [ \"${MAJ:-0}\" -eq 1 ] && [ \"${MIN:-0}\" -lt 3 ]; }; then BUN_INSTALL=\"$HOME/.bun\" curl -fsSL https://bun.sh/install | BUN_INSTALL=\"$HOME/.bun\" bash; export PATH=\"$HOME/.bun/bin:$PATH\"; fi; if [ -x \"$HOME/.bun/bin/bun\" ]; then sed -i '/case \\$- in/,/esac/d' \"$HOME/.bashrc\" 2>/dev/null || true; grep -qxF 'export BUN_INSTALL=\"$HOME/.bun\"' \"$HOME/.bashrc\" 2>/dev/null || echo 'export BUN_INSTALL=\"$HOME/.bun\"' >> \"$HOME/.bashrc\"; grep -qxF 'export PATH=\"$BUN_INSTALL/bin:$PATH\"' \"$HOME/.bashrc\" 2>/dev/null || echo 'export PATH=\"$BUN_INSTALL/bin:$PATH\"' >> \"$HOME/.bashrc\"; fi; bun install --frozen-lockfile && env -C expo bun install --frozen-lockfile",
+  "terminals": [
+    {
+      "name": "backend",
+      "command": "export PATH=\"$HOME/.bun/bin:$PATH\" && exec bun run dev --port 3000"
+    },
+    {
+      "name": "expo-web",
+      "command": "export PATH=\"$HOME/.bun/bin:$PATH\"; if [ -f .env ]; then set -a; . ./.env; set +a; fi; export EXPO_PUBLIC_SUPABASE_URL=\"${EXPO_PUBLIC_SUPABASE_URL:-${SUPABASE_URL:-}}\" EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\"${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_PUBLISHABLE_KEY:-}}\" EXPO_PUBLIC_LOVABLE_API_URL=\"${EXPO_PUBLIC_LOVABLE_API_URL:-http://localhost:3000}\" BROWSER=none; exec env -C expo bun run dev -- --port 8081"
+    }
+  ]
+}
