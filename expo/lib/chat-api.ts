@@ -246,6 +246,7 @@ export async function verifyProvider(options: {
   let receivedText = false;
   for await (const part of streamCompletion({
     ...options,
+    thinking: false,
     messages: [{ role: "user", content: "Reply with exactly: OK." }],
   })) {
     if (part.type === "text" && part.text.trim()) receivedText = true;

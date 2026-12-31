@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
@@ -21,6 +21,7 @@ import {
   saveKaggleCredential,
 } from "@/lib/kaggle-credential";
 import { KAGGLE_SETTINGS_URL, isActiveStatus, relativeTime } from "@/lib/kaggle";
+import { goBackOrHome } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -29,6 +30,7 @@ export default function KaggleScreen() {
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const toast = useToast();
+  const params = useLocalSearchParams<{ then?: string }>();
   const { ready, state, setKaggleAccount, signedIn } = useEmptyFaceState();
   const account = state.kaggle.account;
 
@@ -82,6 +84,7 @@ export default function KaggleScreen() {
       setToken("");
       setKeyOnDevice(true);
       toast.show({ message: `Connected as ${verified.username}`, symbol: "checkmark.circle" });
+      if (params.then === "back") goBackOrHome();
     } catch (issue) {
       setError(
         issue instanceof KaggleCredentialStorageError
@@ -131,7 +134,7 @@ export default function KaggleScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to settings"
             className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
           >
             <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
           </Pressable>
@@ -144,7 +147,7 @@ export default function KaggleScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         >
-          {account ? (
+          {account && keyOnDevice !== false ? (
             <View className="px-5">
               {!signedIn ? (
                 <SignInNotice
@@ -166,43 +169,26 @@ export default function KaggleScreen() {
                     </Text>
                   </View>
                 </View>
-                {keyOnDevice === false ? (
-                  <View className="mt-3">
-                    <Text accessibilityRole="alert" className="text-sm leading-5 text-destructive">
-                      The API key is no longer on this device. Connect again to start or check runs.
-                    </Text>
-                    <Button
-                      variant="tinted"
-                      className="mt-3"
-                      onPress={() => {
-                        setKaggleAccount(null);
-                      }}
-                      disabled={busy}
-                    >
-                      Connect again
-                    </Button>
-                  </View>
-                ) : null}
               </View>
 
               <Button
                 className="mt-4 min-h-[52px]"
-                onPress={() => router.push("/kaggle-run")}
-                disabled={busy || keyOnDevice === false || !signedIn}
+                onPress={() => router.push("/")}
+                disabled={busy}
               >
-                New notebook run
+                Start Server in Chat
               </Button>
               <Button
                 variant="tinted"
                 className="mt-2 min-h-[48px]"
-                onPress={() => router.push("/")}
-                disabled={busy}
+                onPress={() => router.push("/kaggle-run")}
+                disabled={busy || !signedIn}
               >
-                Ask CloudFree-Compute in Chat
+                New notebook run
               </Button>
               <Text className="mt-2 px-1 text-[13px] leading-5 text-muted-foreground">
-                In Chat, the assistant can write the notebook, start it, follow its log and save its
-                output files for you.
+                In Chat, you can start the server directly, or ask the assistant to write a
+                notebook, follow its log and save its output files for you.
               </Text>
 
               <View className="mt-6">
@@ -309,6 +295,14 @@ export default function KaggleScreen() {
             </View>
           ) : (
             <View className="px-5">
+              {account && keyOnDevice === false ? (
+                <View className="mb-4 rounded-card border border-border bg-card p-4">
+                  <Text className="font-semibold">Reconnect {account.username}</Text>
+                  <Text className="mt-1 text-[14px] leading-5 text-muted-foreground">
+                    Paste your Kaggle API token below to continue. Your previous runs stay saved.
+                  </Text>
+                </View>
+              ) : null}
               <Text className="text-[22px] font-semibold">
                 Run notebooks on your own Kaggle account
               </Text>

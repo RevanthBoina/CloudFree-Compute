@@ -54,6 +54,7 @@ import {
   saveChatSessionKey,
 } from "@/lib/kaggle-credential";
 import { modelsForTask } from "@/lib/models/registry";
+import { openKaggleConnect, openSignIn } from "@/lib/navigation";
 import { buildManifest, chatParams } from "@/lib/tasks/manifest";
 import { latestEndpoint, latestProgress } from "@/lib/tasks/progress";
 import { presetNotebook } from "@/lib/tasks/runner";
@@ -239,13 +240,21 @@ export default function ChatScreen() {
   }, [ready, activeChatJob, state.provider, applyKaggleStatus, updateKaggleJob, setProvider]);
 
   const startChatServer = async () => {
-    if (startingServer || !defaultChatPreset || !kaggle.account) return;
+    if (startingServer || !defaultChatPreset) return;
+    if (!signedIn) {
+      openSignIn();
+      return;
+    }
+    if (!kaggle.account) {
+      openKaggleConnect();
+      return;
+    }
     setServerError(null);
     setStartingServer(true);
     try {
       const credential = await readKaggleCredential();
       if (!credential) {
-        setServerError("Your Kaggle API token is no longer on this device. Connect Kaggle again.");
+        openKaggleConnect();
         return;
       }
       const sessionKey = `cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`;
@@ -375,13 +384,17 @@ export default function ChatScreen() {
 
     try {
       const provider = state.provider;
-      if (!provider)
-        throw new ChatConnectionError(
-          "Connect a chat provider in Profile before sending a prompt.",
-        );
+      if (!provider) {
+        updateAssistant(conversationId, assistantId, "", "complete");
+        router.push("/provider");
+        return;
+      }
       const apiKey = await readProviderKey();
-      if (!apiKey)
-        throw new ChatConnectionError("The provider key is missing. Reconnect it in Profile.");
+      if (!apiKey) {
+        updateAssistant(conversationId, assistantId, "", "complete");
+        router.push("/provider");
+        return;
+      }
 
       const turn = await runAgentTurn({
         systemPrompt,
@@ -533,22 +546,19 @@ export default function ChatScreen() {
               </Pressable>
             </View>
           ) : kaggle.account && defaultChatPreset ? (
-            <>
-              <Button
-                className="min-h-[50px]"
-                disabled={startingServer || !signedIn}
-                onPress={() => void startChatServer()}
-              >
-                {startingServer ? "Going to start…" : "Start Server"}
-              </Button>
-              {!signedIn ? (
-                <Text className="text-center text-[13px] text-muted-foreground">
-                  Sign in to CloudFree-Compute to start the server.
-                </Text>
-              ) : null}
-            </>
+            <Button
+              className="min-h-[50px]"
+              disabled={startingServer}
+              onPress={() => void startChatServer()}
+            >
+              {!signedIn
+                ? "Sign in to start server"
+                : startingServer
+                  ? "Going to start…"
+                  : "Start Server"}
+            </Button>
           ) : (
-            <Button className="min-h-[50px]" onPress={() => router.push("/kaggle")}>
+            <Button className="min-h-[50px]" onPress={openKaggleConnect}>
               Connect Kaggle API
             </Button>
           )}

@@ -23,6 +23,7 @@ import {
   type KaggleAccelerator,
   type KaggleRunConfig,
 } from "@/lib/kaggle";
+import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -141,8 +142,7 @@ export default function KaggleRunScreen() {
     setError(null);
     setKeyMissing(false);
     if (!account || !notebookRef) {
-      setError("Connect Kaggle first.");
-      setKeyMissing(true);
+      openKaggleConnect();
       return;
     }
     if (title.trim().length < 5) {
@@ -167,8 +167,7 @@ export default function KaggleRunScreen() {
     try {
       const credential = await readKaggleCredential();
       if (!credential) {
-        setError("Your Kaggle API key is no longer on this device.");
-        setKeyMissing(true);
+        openKaggleConnect();
         return;
       }
       const run: KaggleRunConfig = {
@@ -222,7 +221,7 @@ export default function KaggleRunScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back"
             className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
           >
             <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
           </Pressable>
