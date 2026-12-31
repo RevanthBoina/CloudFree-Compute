@@ -97,6 +97,11 @@ export default function KaggleJobScreen() {
   const versionLabel = job?.versionLabel ?? "";
   const active = job ? isActiveStatus(job.status) : false;
 
+  // The missing-notebook card belongs to the run that produced it, not to whatever run opens next.
+  useEffect(() => {
+    setMissingJob(false);
+  }, [jobId]);
+
   /**
    * Status, log and output list in one pass; each piece is stored as soon as it arrives. The three calls are made
    * side by side because Kaggle answers them independently: a key that may not read the live log still lists
@@ -122,7 +127,11 @@ export default function KaggleJobScreen() {
         });
       }
       const failed = [status, logs, outputs].find((result) => result.status === "rejected");
-      return { failure: failed && failed.status === "rejected" ? failed.reason : null };
+      const failure = failed && failed.status === "rejected" ? failed.reason : null;
+      // A clean answer means Kaggle lists the run again (or never stopped listing it): the
+      // missing-notebook card and its stopped polling no longer apply.
+      if (!failure) setMissingJob(false);
+      return { failure };
     },
     [jobId, notebookRef, versionLabel, applyKaggleStatus, updateKaggleJob],
   );
