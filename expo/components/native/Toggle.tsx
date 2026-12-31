@@ -18,6 +18,7 @@ export function Toggle({ label, detail, value, onChange, disabled, tint }: Toggl
         onValueChange={onChange}
         disabled={disabled}
         trackColor={{ true: tint ?? c.primary }}
+        thumbColor={value ? c.primaryForeground : c.card}
       />
     </View>
   );

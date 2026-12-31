@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 export function SignInNotice({ detail, className }: { detail: string; className?: string }) {
   const colors = useThemeColors();
   return (
-    <View className={cn("rounded-card border border-border bg-card p-4", className)}>
+    <View className={cn("rounded-card bg-primary/5 p-4", className)}>
       <View className="flex-row items-center gap-3">
         <SymbolView
           {...symbolProps("person.crop.circle", { android: "account_circle" })}
