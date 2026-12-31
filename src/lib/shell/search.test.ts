@@ -9,6 +9,7 @@ import {
   querySearchIndex,
   searchAll,
   snippetAround,
+  type SearchCategory,
 } from "../../../expo/lib/search";
 
 const conversation = (
@@ -151,7 +152,7 @@ describe("the inverted index", () => {
 
   it("groups results Chats, Tasks, Files, Models in that order", () => {
     const hits = querySearchIndex(index, "neon");
-    const order = ["chats", "tasks", "files", "models"];
+    const order: SearchCategory[] = ["chats", "tasks", "files", "models"];
     const seen = [...new Set(hits.map((hit) => hit.category))];
     expect(seen).toEqual(order.filter((category) => seen.includes(category)));
     expect(hits.find((hit) => hit.category === "tasks")?.target).toEqual({

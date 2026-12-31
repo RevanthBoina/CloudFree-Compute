@@ -38,19 +38,19 @@ describe("what the composer tells the agent", () => {
   it("adds nothing when the defaults are in use", () => {
     expect(describeForAgent(DEFAULT_COMPOSER, "gpt-4o-mini")).toBe("");
     expect(
-      describeForAgent({ mode: "chat", modelId: "gpt-4o-mini", presetId: null }, "gpt-4o-mini"),
+      describeForAgent({ mode: "chat", modelId: "gpt-4o-mini", presetId: null, thinking: false }, "gpt-4o-mini"),
     ).toBe("");
   });
 
   it("names a mode that is not Chat, and the tool it implies", () => {
-    const line = describeForAgent({ mode: "image", modelId: null, presetId: null }, "gpt-4o-mini");
+    const line = describeForAgent({ mode: "image", modelId: null, presetId: null, thinking: false }, "gpt-4o-mini");
     expect(line).toContain("Image mode");
     expect(line).toContain("kaggle_run_preset");
   });
 
   it("names the preset the person picked", () => {
     const line = describeForAgent(
-      { mode: "video", modelId: null, presetId: "wan2.1-t2v-1.3b" },
+      { mode: "video", modelId: null, presetId: "wan2.1-t2v-1.3b", thinking: false },
       "gpt-4o-mini",
     );
     expect(line).toContain("wan2.1-t2v-1.3b");
@@ -58,7 +58,7 @@ describe("what the composer tells the agent", () => {
 
   it("ignores a chat model while an image is being made", () => {
     const line = describeForAgent(
-      { mode: "image", modelId: "other-model", presetId: null },
+      { mode: "image", modelId: "other-model", presetId: null, thinking: false },
       "gpt-4o-mini",
     );
     expect(line).not.toContain("other-model");
@@ -66,7 +66,7 @@ describe("what the composer tells the agent", () => {
 
   it("names a model that differs from the configured default", () => {
     const line = describeForAgent(
-      { mode: "chat", modelId: "other-model", presetId: null },
+      { mode: "chat", modelId: "other-model", presetId: null, thinking: false },
       "gpt-4o-mini",
     );
     expect(line).toContain("other-model");

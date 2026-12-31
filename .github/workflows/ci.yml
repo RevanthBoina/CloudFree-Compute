@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+
+      # The root suite imports expo/lib modules, so the app's dependencies
+      # must be installed too, not only the root ones.
+      - name: Install dependencies (root)
+        run: bun install --frozen-lockfile
+      - name: Install dependencies (expo app)
+        run: bun install --frozen-lockfile
+        working-directory: expo
+
+      - name: Tests
+        run: bun run test
+      - name: Typecheck (backend and scripts)
+        run: bunx tsc --noEmit
+      - name: Generated API client is up to date
+        run: bun run gen:api --check
+      - name: Build (backend)
+        run: bun run build

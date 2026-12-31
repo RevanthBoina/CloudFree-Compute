@@ -1,0 +1,10 @@
+# JavaScript dependencies are managed with Bun (bun.lock), which Dependabot
+# does not read, so only GitHub Actions versions are kept current here.
+# Bump JS dependencies in a normal pull request and commit the updated bun.lock.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
