@@ -16,6 +16,11 @@ describe("the model registry", () => {
       "flux.1-schnell",
       "wan2.1-t2v-1.3b",
       "qwen4-35b-a3b-iq3",
+      "muse-glimmer-1.5-30b-q5",
+      "gemma-4-31b-it-q6",
+      "gemma-4-26b-a4b-it-q8",
+      "inkling-2-mini-q8",
+      "ornith-1.5-35b-a3b-q5",
     ]);
   });
 
@@ -41,7 +46,14 @@ describe("the model registry", () => {
   it("filters by task", () => {
     expect(modelsForTask("image").map((preset) => preset.id)).toEqual(["flux.1-schnell"]);
     expect(modelsForTask("video").map((preset) => preset.id)).toEqual(["wan2.1-t2v-1.3b"]);
-    expect(modelsForTask("chat").map((preset) => preset.id)).toEqual(["qwen4-35b-a3b-iq3"]);
+    expect(modelsForTask("chat").map((preset) => preset.id)).toEqual([
+      "qwen4-35b-a3b-iq3",
+      "muse-glimmer-1.5-30b-q5",
+      "gemma-4-31b-it-q6",
+      "gemma-4-26b-a4b-it-q8",
+      "inkling-2-mini-q8",
+      "ornith-1.5-35b-a3b-q5",
+    ]);
   });
 
   it("describes a preset with its task, accelerator and licence", () => {
@@ -128,5 +140,38 @@ describe("customChatPreset", () => {
 
   it("keeps the picker sentinel out of the registry too", () => {
     expect(findModel(CUSTOM_CHAT_PRESET_ID)).toBeNull();
+  });
+});
+
+describe("the 30 GB chat presets", () => {
+  it("keeps the picker names to the short brand (and size, for the two Gemmas)", () => {
+    expect(modelsForTask("chat").map((preset) => preset.label)).toEqual([
+      "Qwen4 35B-A3B (IQ3)",
+      "Muse",
+      "Gemma 31B",
+      "Gemma 26B",
+      "Inkling",
+      "Ornith",
+    ]);
+  });
+
+  it("points each new preset at its verified GGUF repository and quant folder", () => {
+    expect(
+      modelsForTask("chat")
+        .slice(1)
+        .map((preset) => [preset.repository, preset.quant]),
+    ).toEqual([
+      ["unsloth/Muse-Glimmer-1.5-30B-GGUF", "Q5_K_M"],
+      ["unsloth/gemma-4-31B-it-GGUF", "Q6_K"],
+      ["unsloth/gemma-4-26B-A4B-it-GGUF", "Q8_0"],
+      ["unsloth/Inkling-2-Mini-GGUF", "UD-Q8_K_XL"],
+      ["ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Q5_K_M"],
+    ]);
+  });
+
+  it("keeps Qwen4 first, so the default start needs no pick", () => {
+    expect(modelsForTask("chat")[0]?.id).toBe("qwen4-35b-a3b-iq3");
+    expect(findModel("muse-glimmer-1.5-30b-q5")?.taskType).toBe("chat");
+    expect(findModel("ornith-1.5-35b-a3b-q5")?.accelerator).toBe("gpu");
   });
 });
