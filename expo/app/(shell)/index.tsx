@@ -54,7 +54,7 @@ import {
   readKaggleCredential,
   saveChatSessionKey,
 } from "@/lib/kaggle-credential";
-import { modelsForTask } from "@/lib/models/registry";
+import { findModel, modelsForTask } from "@/lib/models/registry";
 import { openKaggleConnect, openSignIn } from "@/lib/navigation";
 import { buildManifest, chatParams } from "@/lib/tasks/manifest";
 import { latestEndpoint, latestProgress } from "@/lib/tasks/progress";
@@ -173,6 +173,20 @@ export default function ChatScreen() {
   );
 
   const defaultChatPreset = useMemo(() => modelsForTask("chat")[0] ?? null, []);
+  // The catalog chat model picked in the model sheet (Auto/null keeps the default). Starting a
+  // server runs this preset; a pick made while another server is connected stays pending for
+  // the next start and never replaces the connected model's alias on replies.
+  const selectedChatPreset = useMemo(() => {
+    const picked = findModel(composer.modelId);
+    return picked?.taskType === "chat" ? picked : defaultChatPreset;
+  }, [composer.modelId, defaultChatPreset]);
+  const chatSendModelId =
+    composer.modelId &&
+    providerModelId &&
+    composer.modelId !== providerModelId &&
+    findModel(composer.modelId)?.taskType === "chat"
+      ? providerModelId
+      : (composer.modelId ?? providerModelId);
   const activeChatJob = useMemo(
     () =>
       kaggle.jobs.find((job) => job.task?.kind === "chat" && isActiveStatus(job.status)) ?? null,
@@ -241,7 +255,7 @@ export default function ChatScreen() {
   }, [ready, activeChatJob, state.provider, applyKaggleStatus, updateKaggleJob, setProvider]);
 
   const startChatServer = async () => {
-    if (startingServer || !defaultChatPreset) return;
+    if (startingServer || !selectedChatPreset) return;
     if (!signedIn) {
       openSignIn();
       return;
@@ -261,10 +275,10 @@ export default function ChatScreen() {
       const sessionKey = `cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`;
       const manifest = buildManifest({
         task: "chat",
-        preset: defaultChatPreset.id,
-        repository: defaultChatPreset.repository,
+        preset: selectedChatPreset.id,
+        repository: selectedChatPreset.repository,
         prompt: "",
-        params: chatParams(defaultChatPreset.quant ?? "UD-IQ3_XXS", 4096, sessionKey),
+        params: chatParams(selectedChatPreset.quant ?? "", 4096, sessionKey),
       });
       if (!manifest) {
         setServerError("Could not build the chat server manifest.");
@@ -272,7 +286,7 @@ export default function ChatScreen() {
       }
       const target = uniquePresetRunTarget(
         kaggle.account.username,
-        `${defaultChatPreset.label} chat server`,
+        `${selectedChatPreset.label} chat server`,
       );
       const run: KaggleRunConfig = {
         notebookRef: target.notebookRef,
@@ -280,7 +294,7 @@ export default function ChatScreen() {
         code: presetNotebook(manifest),
         language: "python",
         kernelType: "script",
-        accelerator: defaultChatPreset.accelerator,
+        accelerator: selectedChatPreset.accelerator,
         internet: true,
         sessionTimeoutSeconds: 120 * 60,
         datasetSources: [],
@@ -302,7 +316,7 @@ export default function ChatScreen() {
           completedAt: result.completedAt,
           sessionId: result.sessionId,
           lastCheckedAt: Date.now(),
-          task: { kind: "chat", preset: defaultChatPreset.id, prompt: manifest.prompt },
+          task: { kind: "chat", preset: selectedChatPreset.id, prompt: manifest.prompt },
         },
         run,
       );
@@ -457,7 +471,7 @@ export default function ChatScreen() {
         stream: ({ messages: request, tools }) =>
           streamCompletion({
             baseUrl: provider.baseUrl,
-            modelId: composer.modelId ?? provider.modelId,
+            modelId: chatSendModelId ?? provider.modelId,
             apiKey,
             messages: request,
             thinking: composer.thinking,
@@ -564,7 +578,7 @@ export default function ChatScreen() {
       </Text>
       {state.provider ? (
         <Text className="mt-3 rounded-full bg-secondary px-3 py-1.5 text-[12px] font-medium text-muted-foreground">
-          {composer.modelId ?? state.provider.modelId}
+          {chatSendModelId ?? state.provider.modelId}
         </Text>
       ) : null}
       {!state.provider ? (
@@ -605,7 +619,11 @@ export default function ChatScreen() {
                 ? "Sign in to start server"
                 : startingServer
                   ? "Going to start…"
-                  : "Start Server"}
+                  : composer.modelId &&
+                      selectedChatPreset &&
+                      selectedChatPreset.id === composer.modelId
+                    ? `Start ${selectedChatPreset.label} server`
+                    : "Start Server"}
             </Button>
           ) : (
             <Button className="min-h-[50px]" onPress={openKaggleConnect}>
@@ -845,14 +863,30 @@ export default function ChatScreen() {
               {
                 key: "auto",
                 label: "Auto",
-                detail: state.provider ? `Uses ${state.provider.modelId}` : "Uses your provider",
+                detail: state.provider
+                  ? `Uses ${state.provider.modelId}`
+                  : `Starts ${defaultChatPreset?.label ?? "the default"} server`,
                 selected: composer.modelId === null,
                 onPress: () => {
                   setComposerSettings({ modelId: null });
                   setModelPicker(false);
                 },
               },
-              ...(state.provider
+              ...modelsForTask("chat").map((preset) => ({
+                key: preset.id,
+                label: preset.label,
+                detail:
+                  providerModelId === preset.id
+                    ? "Connected now"
+                    : `${preset.quant ?? "GGUF"} · ${preset.repository}`,
+                selected: composer.modelId === preset.id,
+                onPress: () => {
+                  setComposerSettings({ modelId: preset.id });
+                  setModelPicker(false);
+                },
+              })),
+              ...(state.provider &&
+              !modelsForTask("chat").some((preset) => preset.id === providerModelId)
                 ? [
                     {
                       key: providerModelId ?? "provider",

@@ -54,6 +54,58 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     license: "Apache-2.0",
     status: "experimental",
   },
+  // Chat presets sized for a Kaggle GPU quota. Labels stay to the short name the picker shows;
+  // the repository and quant folder are what the notebook actually downloads.
+  {
+    id: "muse-glimmer-1.5-30b-q5",
+    label: "Muse",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+    quant: "Q5_K_M",
+    license: "See model card",
+    status: "experimental",
+  },
+  {
+    id: "gemma-4-31b-it-q6",
+    label: "Gemma 31B",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "unsloth/gemma-4-31B-it-GGUF",
+    quant: "Q6_K",
+    license: "See model card",
+    status: "experimental",
+  },
+  {
+    id: "gemma-4-26b-a4b-it-q8",
+    label: "Gemma 26B",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "unsloth/gemma-4-26B-A4B-it-GGUF",
+    quant: "Q8_0",
+    license: "See model card",
+    status: "experimental",
+  },
+  {
+    id: "inkling-2-mini-q8",
+    label: "Inkling",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "unsloth/Inkling-2-Mini-GGUF",
+    quant: "UD-Q8_K_XL",
+    license: "See model card",
+    status: "experimental",
+  },
+  {
+    id: "ornith-1.5-35b-a3b-q5",
+    label: "Ornith",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    quant: "Q5_K_M",
+    license: "See model card",
+    status: "experimental",
+  },
 ] as const;
 
 export function findModel(id: string | null | undefined): ModelPreset | null {

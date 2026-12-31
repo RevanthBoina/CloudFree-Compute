@@ -109,6 +109,19 @@ export function Composer({
         </View>
 
         <View className="flex-row flex-wrap items-center gap-x-0.5 pb-0.5 pl-0.5">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose model"
+            accessibilityHint="Pick a model to run or chat with"
+            className="min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-secondary active:opacity-70"
+            onPress={onOpenModelPicker}
+          >
+            <SymbolView
+              {...symbolProps("plus", { android: "add" })}
+              size={18}
+              tintColor={colors.foreground}
+            />
+          </Pressable>
           <Chip
             label={modeLabel(settings.mode)}
             accessibilityLabel={`Mode, ${modeLabel(settings.mode)}`}
@@ -126,7 +139,7 @@ export function Composer({
               <Chip
                 label={
                   settings.mode === "chat"
-                    ? `Model: ${modelLabel(settings, providerModelId)}`
+                    ? `Model: ${findModel(settings.modelId)?.label ?? modelLabel(settings, providerModelId)}`
                     : settings.presetId
                       ? (findModel(settings.presetId)?.label ?? settings.presetId)
                       : "Preset: Auto"
