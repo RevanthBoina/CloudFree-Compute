@@ -1,5 +1,7 @@
 # CloudFree-Compute
 
+[![CI](https://github.com/RevanthBoina/CloudFree-Compute/actions/workflows/ci.yml/badge.svg)](https://github.com/RevanthBoina/CloudFree-Compute/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A private, local-first AI studio for your phone. Chat with your own model provider, and run image and video
 presets on **your own Kaggle compute** — no shared GPU pool, no key of ours in the middle.
 
@@ -71,6 +73,7 @@ bun run gen:api --check         # generated client is up to date
 ## Privacy and security
 
 - No secret is committed. `.env` holds a Supabase **publishable** key, which is safe in a client.
+- The web privacy policy, including account-deletion steps, is at [`/privacy`](src/routes/privacy.tsx).
 - The Kaggle key lives in SecureStore on the device, is sent only for the request it is needed for, and is never
   written to the database.
 - Conversations are device-first; signing in is optional and only mirrors them to your account.
@@ -80,7 +83,7 @@ bun run gen:api --check         # generated client is up to date
 ## Contributing
 
 Small project, two rules: run the verification set above, and never commit a secret or a hand-edited generated
-file. Details in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+file. Details in [`CONTRIBUTING.md`](CONTRIBUTING.md); what remains before store submission is tracked in [`roadmap.md`](roadmap.md).
 
 ## Licence
 

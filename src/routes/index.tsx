@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 // No head() here: the home route inherits its meta from __root.tsx and ships no
 // og:image, so serve-time hosting can inject the project's social preview.
@@ -16,6 +16,11 @@ function Index() {
         <p className="text-muted-foreground mt-2 text-sm">
           This web app serves the phone app's API from routes under <code>/api/public</code>. It has no pages of its
           own.
+        </p>
+        <p className="text-muted-foreground mt-4 text-sm">
+          <Link to="/privacy" className="underline">
+            Privacy policy
+          </Link>
         </p>
       </div>
     </main>

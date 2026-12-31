@@ -83,7 +83,10 @@ export function rubberband(overshoot: number, dimension: number, c = 0.55): numb
 
 export function nearest(points: readonly number[], value: number): number {
   "worklet";
-  let best = points[0];
+  const first = points[0];
+  // No snap points: stay at the coast target rather than return undefined.
+  if (first === undefined) return value;
+  let best = first;
   for (const p of points) if (Math.abs(p - value) < Math.abs(best - value)) best = p;
   return best;
 }
@@ -105,13 +108,13 @@ export type SnapDragOptions = {
  * rubber-bands; a fast release lands with a slight overshoot, a slow one settles.
  */
 export function useSnapDrag({ points, axis = "y", size, duration = tempo.card, onSettle }: SnapDragOptions) {
-  const offset = useSharedValue(points[0]);
-  const start = useSharedValue(points[0]);
+  const first = points[0] as number;
+  const offset = useSharedValue(first);
+  const start = useSharedValue(first);
   const min = Math.min(...points);
   const max = Math.max(...points);
   const pan = usePanGesture({
-    activeOffsetX: axis === "x" ? [-8, 8] : undefined,
-    activeOffsetY: axis === "y" ? [-8, 8] : undefined,
+    ...(axis === "x" ? { activeOffsetX: [-8, 8] } : { activeOffsetY: [-8, 8] }),
     onBegin: () => {
       "worklet";
       cancelAnimation(offset);

@@ -179,3 +179,83 @@ describe("the inverted index", () => {
     expect(querySearchIndex(index, "   ")).toEqual([]);
   });
 });
+
+describe("snippetAround windows", () => {
+  it("has no leading ellipsis when the match starts the text", () => {
+    const snippet = snippetAround(`neon ${"b".repeat(200)}`, "neon");
+    expect(snippet).toBe(`neon ${"b".repeat(85)}…`);
+  });
+
+  it("has no trailing ellipsis when the match ends the text", () => {
+    const snippet = snippetAround(`${"a".repeat(50)} neon`, "neon");
+    expect(snippet).toBe(`…${"a".repeat(29)} neon`);
+  });
+
+  it("returns the whole text when it fits the window, case-insensitively", () => {
+    expect(snippetAround("hello neon world", "NEON")).toBe("hello neon world");
+  });
+
+  it("returns null for blank text", () => {
+    expect(snippetAround("   \n  ", "neon")).toBeNull();
+  });
+});
+
+describe("searchAll limits and defaults", () => {
+  it("returns nothing for a blank query even with matching data", () => {
+    const input = { conversations: [conversation("c1", "Neon", "neon body", 1)], jobs: [], artifacts: [] };
+    expect(searchAll(input, "")).toEqual([]);
+    expect(searchAll(input, "   ")).toEqual([]);
+  });
+
+  it("caps chats at twelve, in input order", () => {
+    const conversations = Array.from({ length: 15 }, (_, i) =>
+      conversation(`c${i}`, `Neon ${i}`, "body", 100 + i),
+    );
+    const hits = searchAll({ conversations, jobs: [], artifacts: [] }, "neon").filter(
+      (hit) => hit.category === "chats",
+    );
+    expect(hits).toHaveLength(12);
+    expect(hits[0]?.title).toBe("Neon 0");
+    expect(hits[11]?.title).toBe("Neon 11");
+  });
+
+  it("shows a leading ellipsis for a deep message match", () => {
+    const content = `${"x".repeat(60)} needle`;
+    const hits = searchAll(
+      { conversations: [conversation("deep", "Other title", content, 1)], jobs: [], artifacts: [] },
+      "needle",
+    );
+    expect(hits[0]?.snippet).toBe(snippetAround(content, "needle"));
+    expect(hits[0]?.snippet?.startsWith("…")).toBe(true);
+  });
+
+  it("searches the default preset catalogue when models are omitted", () => {
+    const hits = searchAll({ conversations: [], jobs: [], artifacts: [] }, "flux");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((hit) => hit.category === "models")).toBe(true);
+    expect(hits.every((hit) => hit.id.startsWith("model-"))).toBe(true);
+  });
+});
+
+describe("hitsIn and countFor", () => {
+  const hits = searchAll(
+    {
+      conversations: [conversation("c1", "Neon chat", "neon body", 100)],
+      jobs: [job("j1", "Neon run", 50)],
+      artifacts: [],
+    },
+    "neon",
+  );
+
+  it("counts hits per category, including zero", () => {
+    expect(countFor(hits, "chats")).toBe(1);
+    expect(countFor(hits, "tasks")).toBe(1);
+    expect(countFor(hits, "models")).toBe(0);
+  });
+
+  it("returns everything for all and only the category otherwise", () => {
+    expect(hitsIn(hits, "all")).toEqual(hits);
+    expect(hitsIn(hits, "tasks").map((hit) => hit.id)).toEqual(["task-j1"]);
+    expect(hitsIn(hits, "files")).toEqual([]);
+  });
+});

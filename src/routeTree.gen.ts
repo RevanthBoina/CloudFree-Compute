@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
 import { Route as ApiPublicConversationsRouteImport } from './routes/api/public/conversations'
 import { Route as ApiPublicKaggleRouteImport } from './routes/api/public/kaggle'
@@ -24,6 +25,11 @@ import { Route as ApiPublicKaggleJobsStatusRouteImport } from './routes/api/publ
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAccountRoute = ApiPublicAccountRouteImport.update({
@@ -83,6 +89,7 @@ const ApiPublicKaggleJobsStatusRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/conversations': typeof ApiPublicConversationsRouteWithChildren
   '/api/public/kaggle': typeof ApiPublicKaggleRouteWithChildren
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/conversations': typeof ApiPublicConversationsRouteWithChildren
   '/api/public/kaggle': typeof ApiPublicKaggleRouteWithChildren
@@ -110,6 +118,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/privacy': typeof PrivacyRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/conversations': typeof ApiPublicConversationsRouteWithChildren
   '/api/public/kaggle': typeof ApiPublicKaggleRouteWithChildren
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/privacy'
     | '/api/public/account'
     | '/api/public/conversations'
     | '/api/public/kaggle'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/privacy'
     | '/api/public/account'
     | '/api/public/conversations'
     | '/api/public/kaggle'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/privacy'
     | '/api/public/account'
     | '/api/public/conversations'
     | '/api/public/kaggle'
@@ -165,6 +177,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PrivacyRoute: typeof PrivacyRoute
   ApiPublicAccountRoute: typeof ApiPublicAccountRoute
   ApiPublicConversationsRoute: typeof ApiPublicConversationsRouteWithChildren
   ApiPublicKaggleRoute: typeof ApiPublicKaggleRouteWithChildren
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/account': {
@@ -298,6 +318,7 @@ const ApiPublicKaggleRouteWithChildren = ApiPublicKaggleRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PrivacyRoute: PrivacyRoute,
   ApiPublicAccountRoute: ApiPublicAccountRoute,
   ApiPublicConversationsRoute: ApiPublicConversationsRouteWithChildren,
   ApiPublicKaggleRoute: ApiPublicKaggleRouteWithChildren,
