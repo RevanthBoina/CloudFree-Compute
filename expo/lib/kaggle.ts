@@ -150,6 +150,24 @@ export function slugForTitle(title: string): string {
   );
 }
 
+/**
+ * Builds a unique Kaggle title and matching slug for preset runs so restarting a chat server or repeating the
+ * same image/video prompt never fails with Kaggle's "title is already in use" error.
+ */
+export function uniquePresetRunTarget(
+  username: string,
+  baseTitle: string,
+  suffix = Date.now().toString(36),
+): { title: string; notebookRef: string } {
+  const tag = suffix.toLowerCase().replace(/[^a-z0-9]/g, "").slice(-6) || "run";
+  const maxBase = 100 - (tag.length + 1);
+  const title = `${baseTitle.trim().slice(0, maxBase).trim()} ${tag}`.trim();
+  return {
+    title,
+    notebookRef: `${username.trim().toLowerCase()}/${slugForTitle(title)}`,
+  };
+}
+
 /** A script that leaves two real files behind, so the Library has something to keep after the first run. */
 export function notebookTemplate(notebookRef: string, language: "python" | "r"): string {
   if (language === "r") {

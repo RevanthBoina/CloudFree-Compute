@@ -241,11 +241,29 @@ export async function submitRun(
     );
   }
 
+  let submittedTitle = request.spec.title;
   let pushed: KaggleSubmitResult;
   try {
     pushed = await submitKernelVersion(request.credential, request.spec);
   } catch (error) {
-    throw kaggleApiError(error);
+    const isTitleConflict =
+      error instanceof KaggleFailure &&
+      error.kind === "rejected" &&
+      /title.*already in use|choose another title/i.test(error.message);
+    if (!isTitleConflict) throw kaggleApiError(error);
+    // Kaggle requires every notebook title on an account to be unique. Retry once with a short suffix so
+    // repeated server starts, agent runs, and already-installed APKs succeed automatically.
+    const tag = Date.now().toString(36).slice(-6) || "run";
+    const maxBase = 100 - (tag.length + 1);
+    submittedTitle = `${request.spec.title.trim().slice(0, maxBase).trim()} ${tag}`.trim();
+    try {
+      pushed = await submitKernelVersion(request.credential, {
+        ...request.spec,
+        title: submittedTitle,
+      });
+    } catch (retryError) {
+      throw kaggleApiError(retryError);
+    }
   }
 
   // Kaggle answers a push with the ref it actually created. Using that ref, rather than the one that was asked
@@ -276,7 +294,7 @@ export async function submitRun(
     username: request.credential.username?.trim() || target.owner,
     notebookRef: target.ref,
     notebookUrl: pushed.url || notebookUrlFor(target.ref),
-    title: request.spec.title,
+    title: submittedTitle,
     versionLabel,
     versionNumber: versionNumber > 0 ? versionNumber : 1,
     status: "queued",
