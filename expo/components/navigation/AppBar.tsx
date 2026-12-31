@@ -23,7 +23,7 @@ export function AppBar({ title, action }: { title: string; action?: AppBarAction
   const { open } = useSidebar();
 
   return (
-    <View style={{ paddingTop: insets.top }} className="border-b border-border/60">
+    <View style={{ paddingTop: insets.top }} className="border-hairline border-border/60">
       <View className="h-[52px] flex-row items-center gap-1 px-2">
         <Pressable
           accessibilityRole="button"
