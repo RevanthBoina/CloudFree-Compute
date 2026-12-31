@@ -9,6 +9,7 @@ import {
   querySearchIndex,
   searchAll,
   snippetAround,
+  type SearchCategory,
 } from "../../../expo/lib/search";
 
 const conversation = (
