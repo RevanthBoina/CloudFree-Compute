@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { Toggle } from "@/components/native";
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -216,19 +217,7 @@ export default function KaggleRunScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 bg-background">
-        <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={goBackOrHome}
-          >
-            <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">
-            {fromJobId ? "New version" : "New notebook run"}
-          </Text>
-        </View>
+        <SubHeader title={fromJobId ? "New version" : "New notebook run"} onBack={goBackOrHome} />
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -319,6 +308,7 @@ export default function KaggleRunScreen() {
               detail="Kaggle requires phone verification for internet-enabled runs."
               value={internet}
               onChange={setInternet}
+              tint={colors.primary}
             />
           </View>
 

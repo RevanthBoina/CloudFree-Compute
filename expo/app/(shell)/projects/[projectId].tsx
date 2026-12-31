@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { EmptyState } from "@/components/native";
@@ -17,6 +18,7 @@ const ADD_LIMIT = 20;
 
 /** One project: the chats filed under it, and the chats it can still adopt. Files stay in Library. */
 export default function ProjectScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const barClearance = useComposerClearance();
   const { projectId } = useLocalSearchParams<{ projectId: string }>();
@@ -78,7 +80,10 @@ export default function ProjectScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <KeyboardAvoidingView
+      className="flex-1 bg-background"
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <AppBar
         title={project.name}
         action={{
@@ -91,7 +96,8 @@ export default function ProjectScreen() {
 
       <ScrollView
         contentContainerStyle={{
-          paddingBottom: Platform.OS === "web" ? barClearance : 32,
+          paddingBottom:
+            Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
         }}
       >
         <View className="px-4 pb-2 pt-4">
@@ -185,13 +191,24 @@ export default function ProjectScreen() {
             <View className="flex-row items-center gap-2 pb-2">
               <TextInput
                 accessibilityLabel="Project name"
-                className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground"
+                className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
                 value={name}
                 onChangeText={setName}
                 onSubmitEditing={saveName}
                 returnKeyType="done"
                 autoFocus
               />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel renaming project"
+                className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
+                onPress={() => {
+                  setName(project.name);
+                  setRenaming(false);
+                }}
+              >
+                <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Save project name"
@@ -234,6 +251,6 @@ export default function ProjectScreen() {
           </Text>
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

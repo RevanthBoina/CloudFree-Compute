@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { StatusPill } from "@/components/kaggle/StatusPill";
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
@@ -129,19 +130,7 @@ export default function KaggleScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 bg-background">
-        <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to settings"
-            className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={goBackOrHome}
-          >
-            <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">
-            Kaggle compute
-          </Text>
-        </View>
+        <SubHeader title="Kaggle compute" onBack={goBackOrHome} />
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -288,6 +277,11 @@ export default function KaggleScreen() {
                 Start a notebook from your phone, follow it while Kaggle runs it, and keep the files
                 it produces in Library.
               </Text>
+              <View className="mt-5 rounded-card bg-card p-4">
+                <Step number={1} text="Sign in to your CloudFree-Compute account." />
+                <Step number={2} text="Paste your Kaggle API token." />
+                <Step number={3} text="Run notebooks, chat servers, images and video." />
+              </View>
               <SignInNotice
                 className="mt-5"
                 detail="CloudFree-Compute passes your requests to Kaggle through your account, so sign in first. You’ll come straight back here to connect Kaggle."

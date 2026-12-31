@@ -30,50 +30,57 @@ export default function ModelsScreen() {
           Presets that run on your connected Kaggle account, one accelerator per run.
         </Text>
 
-        {MODEL_PRESETS.map((preset) => (
-          <View key={preset.id} className="flex-row items-start gap-3 px-4 py-3">
-            <SymbolView
-              {...symbolProps(
-                preset.taskType === "image"
-                  ? "photo"
-                  : preset.taskType === "video"
-                    ? "film"
-                    : "bubble.left.and.bubble.right",
-                {
-                  android:
-                    preset.taskType === "image"
-                      ? "image"
-                      : preset.taskType === "video"
-                        ? "movie"
-                        : "chat",
-                },
-              )}
-              size={22}
-              tintColor={colors.primary}
-            />
-            <View className="flex-1">
-              <Text className="font-medium">{preset.label}</Text>
-              <Text className="mt-0.5 text-sm text-muted-foreground">{describeModel(preset)}</Text>
-              <Text className="mt-1 text-[12px] text-muted-foreground">{preset.repository}</Text>
-            </View>
-            <View className="items-end gap-1">
-              <Text
-                className={`text-[12px] ${
-                  preset.status === "verified" ? "text-primary" : "text-muted-foreground"
-                }`}
-              >
-                {preset.status === "verified" ? "Verified" : "Experimental"}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Start a run with ${preset.label}`}
-                className="min-h-[32px] justify-center rounded-full bg-primary/15 px-3 active:bg-primary/20"
-                onPress={() =>
-                  router.push(`/kaggle-preset?preset=${encodeURIComponent(preset.id)}`)
-                }
-              >
-                <Text className="text-[13px] font-semibold text-primary">Run</Text>
-              </Pressable>
+        {MODEL_PRESETS.map((preset, index) => (
+          <View key={preset.id}>
+            {index > 0 ? <View className="mx-4 h-hairline bg-border" /> : null}
+            <View className="flex-row items-center gap-3 px-4 py-3">
+              <SymbolView
+                {...symbolProps(
+                  preset.taskType === "image"
+                    ? "photo"
+                    : preset.taskType === "video"
+                      ? "film"
+                      : "bubble.left.and.bubble.right",
+                  {
+                    android:
+                      preset.taskType === "image"
+                        ? "image"
+                        : preset.taskType === "video"
+                          ? "movie"
+                          : "chat",
+                  },
+                )}
+                size={22}
+                tintColor={colors.primary}
+              />
+              <View className="flex-1">
+                <Text className="font-medium">{preset.label}</Text>
+                <Text className="mt-0.5 text-sm text-muted-foreground">
+                  {describeModel(preset)}
+                </Text>
+                <Text className="mt-1 text-[12px] text-muted-foreground">
+                  {preset.repository}
+                </Text>
+              </View>
+              <View className="items-end justify-center gap-1">
+                <Text
+                  className={`text-[12px] ${
+                    preset.status === "verified" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  {preset.status === "verified" ? "Verified" : "Experimental"}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start a run with ${preset.label}`}
+                  className="min-h-[44px] justify-center rounded-full bg-primary/15 px-4 active:bg-primary/20"
+                  onPress={() =>
+                    router.push(`/kaggle-preset?preset=${encodeURIComponent(preset.id)}`)
+                  }
+                >
+                  <Text className="text-[13px] font-semibold text-primary">Run</Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         ))}

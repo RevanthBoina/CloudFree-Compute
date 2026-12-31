@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SignInNotice } from "@/components/kaggle/SignInNotice";
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
@@ -160,19 +161,7 @@ export default function KagglePresetScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View className="flex-1 bg-background">
-        <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={goBackOrHome}
-          >
-            <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">
-            Start a task
-          </Text>
-        </View>
+        <SubHeader title="Start a task" onBack={goBackOrHome} />
 
         <ScrollView
           keyboardShouldPersistTaps="handled"

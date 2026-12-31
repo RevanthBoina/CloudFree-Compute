@@ -1,13 +1,22 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { copyPlainText } from "@/components/chat/MarkdownMessage";
 import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { StatusPill } from "@/components/kaggle/StatusPill";
 import { Preview } from "@/components/media/Preview";
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { TaskCard } from "@/components/kaggle/TaskCard";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -26,7 +35,7 @@ import {
   type KaggleCredential,
 } from "@/lib/kaggle-credential";
 import { ArtifactSaveError, openArtifact, saveArtifactFile } from "@/lib/kaggle-files";
-import { isActiveStatus, makeArtifactId, relativeTime, statusLabel } from "@/lib/kaggle";
+import { isActiveStatus, makeArtifactId, relativeTime } from "@/lib/kaggle";
 import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { saveProviderKey } from "@/lib/secure-provider-key";
 import { latestEndpoint } from "@/lib/tasks/progress";
@@ -60,6 +69,10 @@ export default function KaggleJobScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [keyMissing, setKeyMissing] = useState(false);
+  const [expandedLog, setExpandedLog] = useState(false);
+  const [copiedLog, setCopiedLog] = useState(false);
+  const logScrollRef = useRef<ScrollViewInstance>(null);
+  const fullLogRef = useRef<ScrollViewInstance>(null);
   const missingKey = () => {
     setKeyMissing(true);
     openKaggleConnect();
@@ -175,6 +188,15 @@ export default function KaggleJobScreen() {
     setBusy(null);
   };
 
+  const copyLog = () => {
+    if (!job?.log) return;
+    void copyPlainText(job.log).then((ok) => {
+      if (!ok) return;
+      setCopiedLog(true);
+      setTimeout(() => setCopiedLog(false), 1600);
+    });
+  };
+
   const saveFile = async (name: string) => {
     if (busy || !job) return;
     setBusy(`save:${name}`);
@@ -246,20 +268,8 @@ export default function KaggleJobScreen() {
 
   if (!job) {
     return (
-      <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-        <View className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to Kaggle compute"
-            className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={goBackOrHome}
-          >
-            <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">
-            Run
-          </Text>
-        </View>
+      <View className="flex-1 bg-background">
+        <SubHeader title="Run" onBack={goBackOrHome} />
         <View className="flex-1 items-center justify-center px-8">
           <Text className="text-center text-[15px] leading-5 text-muted-foreground">
             This run is not on this device. Its history may have been cleared, or it was started on
@@ -290,31 +300,15 @@ export default function KaggleJobScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Kaggle compute"
-          className="min-h-[44px] min-w-[44px] items-center justify-center"
-          onPress={goBackOrHome}
-        >
-          <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
-        </Pressable>
-        <Text
-          accessibilityRole="header"
-          className="flex-1 text-[22px] font-semibold"
-          numberOfLines={1}
-        >
-          {job.title || job.notebookRef}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Refresh from Kaggle"
-          className="min-h-[44px] min-w-[44px] items-center justify-center"
-          onPress={refresh}
-        >
-          <SymbolView {...symbolProps("arrow.clockwise")} size={20} tintColor={colors.primary} />
-        </Pressable>
-      </View>
+      <SubHeader
+        title={job.title || job.notebookRef}
+        onBack={goBackOrHome}
+        action={{
+          label: "Refresh from Kaggle",
+          icon: "arrow.clockwise",
+          onPress: () => void refresh(),
+        }}
+      />
 
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
@@ -323,8 +317,7 @@ export default function KaggleJobScreen() {
           <View className="flex-row items-center gap-3">
             <StatusPill status={job.status} />
             <Text className="flex-1 text-sm text-muted-foreground" numberOfLines={1}>
-              {job.versionLabel} · {statusLabel(job.status).label.toLowerCase()} · checked{" "}
-              {relativeTime(job.lastCheckedAt)}
+              {job.versionLabel} · checked {relativeTime(job.lastCheckedAt)}
             </Text>
             {busy === "refresh" ? <ActivityIndicator color={colors.primary} /> : null}
           </View>
@@ -473,13 +466,64 @@ export default function KaggleJobScreen() {
             </Pressable>
           </View>
           {job.log ? (
-            <View className="rounded-card bg-muted p-3">
-              <ScrollView style={{ maxHeight: 280 }} nestedScrollEnabled>
-                <Text className="font-mono text-[12px] leading-5 text-foreground">{job.log}</Text>
-              </ScrollView>
-              <Text className="mt-2 text-[12px] text-muted-foreground">
-                Fetched {job.logFetchedAt ? relativeTime(job.logFetchedAt) : "earlier"}
-              </Text>
+            <View>
+              <View className="flex-row items-center justify-end gap-1 pb-1">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={copiedLog ? "Log copied" : "Copy log"}
+                  className="min-h-[44px] flex-row items-center gap-1.5 rounded-control px-2.5 active:bg-secondary"
+                  onPress={copyLog}
+                >
+                  <SymbolView
+                    {...symbolProps(copiedLog ? "checkmark" : "doc.on.doc", {
+                      android: copiedLog ? "check" : "content_copy",
+                    })}
+                    size={15}
+                    tintColor={copiedLog ? colors.primary : colors.mutedForeground}
+                  />
+                  <Text
+                    className={`text-[13px] font-medium ${
+                      copiedLog ? "text-primary" : "text-muted-foreground"
+                    }`}
+                  >
+                    {copiedLog ? "Copied" : "Copy log"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Jump to end of log"
+                  className="min-h-[44px] flex-row items-center gap-1.5 rounded-control px-2.5 active:bg-secondary"
+                  onPress={() => logScrollRef.current?.scrollToEnd({ animated: true })}
+                >
+                  <SymbolView
+                    {...symbolProps("arrow.down", { android: "arrow_downward" })}
+                    size={15}
+                    tintColor={colors.mutedForeground}
+                  />
+                  <Text className="text-[13px] font-medium text-muted-foreground">Bottom</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Expand log"
+                  className="min-h-[44px] flex-row items-center gap-1.5 rounded-control px-2.5 active:bg-secondary"
+                  onPress={() => setExpandedLog(true)}
+                >
+                  <SymbolView
+                    {...symbolProps("arrow.up.right.square", { android: "open_in_new" })}
+                    size={15}
+                    tintColor={colors.primary}
+                  />
+                  <Text className="text-[13px] font-medium text-primary">Expand</Text>
+                </Pressable>
+              </View>
+              <View className="rounded-card bg-muted p-3">
+                <ScrollView ref={logScrollRef} style={{ maxHeight: 280 }} nestedScrollEnabled>
+                  <Text className="font-mono text-[12px] leading-5 text-foreground">{job.log}</Text>
+                </ScrollView>
+                <Text className="mt-2 text-[12px] text-muted-foreground">
+                  Fetched {job.logFetchedAt ? relativeTime(job.logFetchedAt) : "earlier"}
+                </Text>
+              </View>
             </View>
           ) : (
             <Text className="text-sm leading-5 text-muted-foreground">
@@ -569,6 +613,42 @@ export default function KaggleJobScreen() {
           </Button>
         ) : null}
       </ScrollView>
+
+      {expandedLog && job.log ? (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 100, elevation: 20 }]} className="bg-background">
+          <SubHeader
+            title="Logs"
+            onBack={() => setExpandedLog(false)}
+            action={{
+              label: "Copy log",
+              icon: "doc.on.doc",
+              android: "content_copy",
+              onPress: copyLog,
+            }}
+          />
+          <ScrollView ref={fullLogRef} contentContainerStyle={{ padding: 16 }}>
+            <Text className="font-mono text-[12px] leading-5 text-foreground">{job.log}</Text>
+          </ScrollView>
+          <View className="flex-row items-center justify-between border-hairline border-border px-4 py-2">
+            <Text className="text-[12px] text-muted-foreground">
+              {copiedLog ? "Log copied" : "Full run log"}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Jump to end of log"
+              className="min-h-[44px] flex-row items-center gap-1.5 rounded-control px-3 active:bg-secondary"
+              onPress={() => fullLogRef.current?.scrollToEnd({ animated: true })}
+            >
+              <SymbolView
+                {...symbolProps("arrow.down", { android: "arrow_downward" })}
+                size={15}
+                tintColor={colors.primary}
+              />
+              <Text className="text-[13px] font-medium text-primary">Jump to bottom</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
