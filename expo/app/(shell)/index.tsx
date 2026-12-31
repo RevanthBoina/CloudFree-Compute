@@ -25,6 +25,7 @@ import { buildComposedPrompt, kaggleSnapshotOf } from "@/lib/agent/prompt";
 import { createKaggleAgentRuntime } from "@/lib/agent/runtime";
 import { runAgentTurn } from "@/lib/agent/turn";
 import type { AgentEvent } from "@/lib/agent/tools";
+import { ApiError } from "@/lib/api.gen";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { useComposerClearance } from "@/lib/layout";
 import { ChatConnectionError, streamCompletion } from "@/lib/chat-api";
@@ -320,6 +321,8 @@ export default function ChatScreen() {
       if (provider?.baseUrl) {
         const key = await readProviderKey();
         if (key) {
+          // Best effort only: the local agent may already be gone. Stopping the Kaggle run below is
+          // the authoritative half, and its answer decides what the strip shows.
           await fetch(`${provider.baseUrl.replace(/\/+$/, "")}/stop`, {
             method: "POST",
             headers: { Authorization: `Bearer ${key}` },
@@ -328,25 +331,74 @@ export default function ChatScreen() {
       }
       if (activeChatJob) {
         const credential = await readKaggleCredential();
-        if (credential) {
-          await stopKaggleRun(credential, {
+        if (!credential) {
+          setServerError(
+            "Kaggle credentials are missing on this device, so the run could not be stopped on Kaggle. Reconnect Kaggle, then try Stop Server again.",
+          );
+          return;
+        }
+        try {
+          const result = await stopKaggleRun(credential, {
             notebookRef: activeChatJob.notebookRef,
             versionLabel: activeChatJob.versionLabel,
             sessionId: activeChatJob.sessionId,
-          }).catch(() => {});
+          });
+          // Only now, with Kaggle's answer in hand, does the run read as stopping — and with the
+          // status Kaggle reported for it, not one assumed here. A failed stop changes nothing.
+          applyKaggleStatus(activeChatJob.jobId, {
+            status: result.status,
+            failureMessage: null,
+            sessionId: activeChatJob.sessionId,
+            checkedAt: Date.now(),
+          });
+          if (result.message) {
+            updateKaggleJob(activeChatJob.jobId, { cancelMessage: result.message });
+          }
+        } catch (issue) {
+          if (issue instanceof ApiError && issue.status === 404) {
+            // Kaggle confirms the notebook is gone, so it is stopped everywhere that matters: close
+            // the local record with it instead of leaving the strip stuck on a run that is not there.
+            applyKaggleStatus(activeChatJob.jobId, {
+              status: "cancelAcknowledged",
+              failureMessage: null,
+              sessionId: activeChatJob.sessionId,
+              checkedAt: Date.now(),
+            });
+            updateKaggleJob(activeChatJob.jobId, {
+              cancelMessage:
+                "Kaggle no longer lists this notebook, so it was marked stopped on this device.",
+            });
+          } else {
+            setServerError(
+              `${describeKaggleFailure(issue)} The server was not stopped — try Stop Server again.`,
+            );
+            return;
+          }
         }
-        applyKaggleStatus(activeChatJob.jobId, {
-          status: "cancelRequested",
-          failureMessage: null,
-          sessionId: activeChatJob.sessionId,
-          checkedAt: Date.now(),
-        });
       }
       await removeProviderKey().catch(() => {});
       setProvider(null);
     } finally {
       setStoppingServer(false);
     }
+  };
+
+  /**
+   * Kaggle accepted a cancel but never acknowledged it, or no longer lists the run. Closing the local
+   * record is the way out: the strip must never leave a person stuck with a run that only exists here.
+   */
+  const dismissStoppedServer = () => {
+    if (!activeChatJob) return;
+    applyKaggleStatus(activeChatJob.jobId, {
+      status: "cancelAcknowledged",
+      failureMessage: null,
+      sessionId: activeChatJob.sessionId,
+      checkedAt: Date.now(),
+    });
+    updateKaggleJob(activeChatJob.jobId, {
+      cancelMessage: "Marked stopped on this device. Kaggle has not confirmed this run stopped.",
+    });
+    setServerError(null);
   };
 
   useEffect(() => {
@@ -604,32 +656,75 @@ export default function ChatScreen() {
         />
 
         {state.provider || activeChatJob ? (
-          <View className="flex-row items-center justify-between border-hairline border-border/60 bg-background px-4">
-            <View className="flex-row items-center gap-2">
-              <View
-                className={`h-2 w-2 rounded-full ${state.provider ? "bg-success" : "bg-warning"}`}
-              />
-              <Text className="text-[12px] font-medium text-muted-foreground">
-                {state.provider ? "Live server" : "Starting…"}
-              </Text>
+          <>
+            <View className="min-h-[44px] flex-row items-center justify-between border-b-hairline border-border/60 bg-background px-4">
+              <View className="flex-row items-center gap-2">
+                <View
+                  className={`h-2 w-2 rounded-full ${state.provider ? "bg-success" : "bg-warning"}`}
+                />
+                <Text className="text-[12px] font-medium text-muted-foreground">
+                  {state.provider
+                    ? "Live server"
+                    : stoppingServer || activeChatJob?.status === "cancelRequested"
+                      ? "Stopping…"
+                      : "Starting…"}
+                </Text>
+              </View>
+              {stoppingServer ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Stopping server"
+                  accessibilityState={{ disabled: true }}
+                  disabled
+                  className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-destructive/10 px-3 opacity-50"
+                >
+                  <SymbolView
+                    {...symbolProps("pause.fill", { android: "pause" })}
+                    size={11}
+                    tintColor={colors.destructive}
+                  />
+                  <Text className="text-[12px] font-semibold text-destructive">Stopping…</Text>
+                </Pressable>
+              ) : !state.provider && activeChatJob?.status === "cancelRequested" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mark stopped and dismiss"
+                  accessibilityHint="Use when Kaggle has not confirmed this run stopped"
+                  className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-secondary px-3 active:opacity-70"
+                  onPress={dismissStoppedServer}
+                >
+                  <SymbolView
+                    {...symbolProps("xmark")}
+                    size={11}
+                    tintColor={colors.foreground}
+                  />
+                  <Text className="text-[12px] font-semibold text-foreground">Dismiss</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Stop Server"
+                  className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-destructive/10 px-3 active:opacity-70"
+                  onPress={() => void stopServer()}
+                >
+                  <SymbolView
+                    {...symbolProps("pause.fill", { android: "pause" })}
+                    size={11}
+                    tintColor={colors.destructive}
+                  />
+                  <Text className="text-[12px] font-semibold text-destructive">Stop Server</Text>
+                </Pressable>
+              )}
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Stop Server"
-              disabled={stoppingServer}
-              className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-destructive/10 px-3 active:opacity-70 disabled:opacity-50"
-              onPress={() => void stopServer()}
-            >
-              <SymbolView
-                {...symbolProps("pause.fill", { android: "pause" })}
-                size={11}
-                tintColor={colors.destructive}
-              />
-              <Text className="text-[12px] font-semibold text-destructive">
-                {stoppingServer ? "Stopping…" : "Stop Server"}
+            {serverError && messages.length > 0 ? (
+              <Text
+                accessibilityRole="alert"
+                className="px-4 pb-2 text-[13px] leading-5 text-destructive"
+              >
+                {serverError}
               </Text>
-            </Pressable>
-          </View>
+            ) : null}
+          </>
         ) : null}
 
         {storageIssue ? (
@@ -651,6 +746,7 @@ export default function ChatScreen() {
             paddingBottom: 16,
           }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           onContentSizeChange={() => {
             if (messages.length) listRef.current?.scrollToEnd({ animated: true });
           }}
@@ -940,20 +1036,21 @@ function MessageRow({
           </View>
         ) : null}
         {!user && message.status === "failed" ? (
-          <View className="mt-2 flex-row flex-wrap items-center gap-2">
+          <View className="mt-1.5 flex-row items-center gap-1">
             <Text className="text-[14px] text-muted-foreground">Response incomplete</Text>
             {retryEnabled ? (
               <Pressable
                 accessibilityRole="button"
-                className="min-h-[44px] flex-row items-center gap-1 px-2 active:bg-secondary"
+                accessibilityLabel="Retry reply"
+                className="min-h-[44px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
                 onPress={onRetry}
               >
                 <SymbolView
-                  name={{ ios: "arrow.clockwise", android: "refresh", web: "refresh" }}
-                  size={17}
+                  {...symbolProps("arrow.clockwise", { android: "refresh" })}
+                  size={13}
                   tintColor={colors.primary}
                 />
-                <Text className="font-medium text-primary">Retry</Text>
+                <Text className="text-[12px] font-medium text-primary">Retry</Text>
               </Pressable>
             ) : null}
           </View>

@@ -24,12 +24,27 @@ export function summarizeCompute(jobs: KaggleJob[], recentLimit = DEFAULT_RECENT
   return { active, recent };
 }
 
-/** The queue strip's line: null while nothing is moving, so the strip hides itself. */
+/**
+ * The queue strip's line: null while nothing is moving, so the strip hides itself. A run whose cancel was
+ * requested is stopping, not queued, so it gets its own segment instead of inflating the waiting count.
+ */
 export function queueLine(active: KaggleJob[]): string | null {
   if (active.length === 0) return null;
   const running = active.filter((job) => job.status === "running").length;
-  const waiting = active.length - running;
-  if (running > 0 && waiting > 0) return `${running} running · ${waiting} queued`;
-  if (running > 0) return running === 1 ? "1 run in progress" : `${running} runs in progress`;
-  return waiting === 1 ? "1 run queued" : `${waiting} runs queued`;
+  const stopping = active.filter((job) => job.status === "cancelRequested").length;
+  const waiting = active.length - running - stopping;
+  if (running === 0 && waiting === 0 && stopping > 0) {
+    return stopping === 1 ? "1 run stopping" : `${stopping} runs stopping`;
+  }
+  if (running > 0 && waiting === 0 && stopping === 0) {
+    return running === 1 ? "1 run in progress" : `${running} runs in progress`;
+  }
+  if (running === 0 && stopping === 0) {
+    return waiting === 1 ? "1 run queued" : `${waiting} runs queued`;
+  }
+  const segments: string[] = [];
+  if (running > 0) segments.push(`${running} running`);
+  if (waiting > 0) segments.push(`${waiting} queued`);
+  if (stopping > 0) segments.push(`${stopping} stopping`);
+  return segments.join(" · ");
 }
