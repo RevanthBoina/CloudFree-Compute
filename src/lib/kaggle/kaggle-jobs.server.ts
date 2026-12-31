@@ -144,12 +144,15 @@ async function explainRefusal(
     );
   }
 
-  // A list that came back with nothing proves nothing: the name may simply be wrong.
+  // A list that came back with nothing proves nothing: the name may simply be wrong. And even a list with
+  // entries is only a few capped pages, quarried moments after a push: a newly queued or cancelled notebook
+  // may simply not be listed yet, so absence is reported as the possibilities it is, with Kaggle's own words
+  // attached, rather than as a deletion.
   if (own && own.length > 0) {
     return new KaggleFailure(
       "notFound",
       404,
-      `Kaggle does not list ${notebook.ref} under this account, so it may have been renamed, moved or deleted. Open it on kaggle.com, or start a new run.`,
+      `Kaggle does not list ${notebook.ref} under this account yet, so it may not be listed yet — a newly pushed, queued or cancelled run can take time to appear — or it may have been renamed, moved or deleted. Kaggle said: ${kaggleWords(error)}. Open it on kaggle.com, or start a new run.`,
     );
   }
   return error;

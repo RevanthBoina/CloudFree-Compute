@@ -350,6 +350,11 @@ describe("explaining a permission refusal", () => {
     expect(failure).toBeInstanceOf(ApiRouteError);
     expect((failure as ApiRouteError).status).toBe(404);
     expect((failure as ApiRouteError).message).toContain("does not list revanth/my-notebook");
+    // Absence from one listing is not proof of deletion: a queued or cancelled run may not be listed yet,
+    // and Kaggle's own reason rides along either way.
+    expect((failure as ApiRouteError).message).toContain("may not be listed yet");
+    expect((failure as ApiRouteError).message).toContain("renamed, moved or deleted");
+    expect((failure as ApiRouteError).message).toContain("kernels.get");
   });
 });
 

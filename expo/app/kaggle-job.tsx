@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ApiError } from "@/lib/api.gen";
 import { copyPlainText } from "@/components/chat/MarkdownMessage";
 import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { StatusPill } from "@/components/kaggle/StatusPill";
@@ -44,6 +45,19 @@ import { useThemeColors } from "@/lib/theme";
 
 const POLL_MS = 10_000;
 
+/**
+ * True when Kaggle, through our server, confirms this notebook is not there: a 404 — including the server's
+ * "does not list … yet" answer for a notebook missing from the account listing. Anything else is transient
+ * or a credential problem and keeps the normal retry behaviour.
+ */
+function isMissingJobError(error: unknown): boolean {
+  if (error instanceof ApiError) return error.status === 404;
+  return (
+    error instanceof Error &&
+    /does not list|no longer has that notebook|not found|unlisted/i.test(error.message)
+  );
+}
+
 /** One run: its state, its log, and the files it produced. */
 export default function KaggleJobScreen() {
   const insets = useSafeAreaInsets();
@@ -69,6 +83,7 @@ export default function KaggleJobScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const [keyMissing, setKeyMissing] = useState(false);
+  const [missingJob, setMissingJob] = useState(false);
   const [expandedLog, setExpandedLog] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
   const logScrollRef = useRef<ScrollViewInstance>(null);
@@ -112,16 +127,21 @@ export default function KaggleJobScreen() {
     [jobId, notebookRef, versionLabel, applyKaggleStatus, updateKaggleJob],
   );
 
-  // While Kaggle is still working on the run, keep the screen current; polling only reads.
+  // While Kaggle is still working on the run, keep the screen current; polling only reads. Once Kaggle
+  // confirms the notebook is not listed, polling stops for good: asking again would only repeat the error.
   useEffect(() => {
-    if (!ready || !jobId || !active) return;
+    if (!ready || !jobId || !active || missingJob) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = async () => {
       try {
         const credential = await readKaggleCredential();
         if (cancelled || !credential) return;
-        await refreshAll(credential);
+        const { failure } = await refreshAll(credential);
+        if (failure && isMissingJobError(failure)) {
+          setMissingJob(true);
+          return;
+        }
       } catch {
         // A transient failure leaves the last known state on screen and tries again on the next tick.
       }
@@ -132,23 +152,24 @@ export default function KaggleJobScreen() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [ready, jobId, active, refreshAll]);
+  }, [ready, jobId, active, missingJob, refreshAll]);
 
   // A run that finished arrives with a stored status but no log yet; fill it in when the screen opens, and say
   // why if Kaggle would not hand it over, so an empty log is never a dead end.
   useEffect(() => {
-    if (!ready || !job || active || job.log !== undefined) return;
+    if (!ready || !job || active || missingJob || job.log !== undefined) return;
     void (async () => {
       try {
         const credential = await readKaggleCredential();
         if (!credential) return;
         const { failure } = await refreshAll(credential);
+        if (failure && isMissingJobError(failure)) setMissingJob(true);
         if (failure && job.log === undefined) setError(describeKaggleFailure(failure));
       } catch {
         // The screen still shows what it knows; Refresh retries.
       }
     })();
-  }, [ready, job, active, refreshAll]);
+  }, [ready, job, active, missingJob, refreshAll]);
 
   const withCredential = async (action: (credential: KaggleCredential) => Promise<void>) => {
     setError(null);
@@ -161,6 +182,7 @@ export default function KaggleJobScreen() {
       }
       await action(credential);
     } catch (issue) {
+      if (isMissingJobError(issue)) setMissingJob(true);
       setError(describeKaggleFailure(issue));
     }
   };
@@ -262,6 +284,19 @@ export default function KaggleJobScreen() {
     }
   };
 
+  /** Kaggle does not list this notebook: close the local record so it leaves the active lists for good. */
+  const markMissingStopped = () => {
+    if (!job) return;
+    updateKaggleJob(job.jobId, {
+      status: "cancelAcknowledged",
+      completedAt: Date.now(),
+      cancelMessage: "Marked stopped on this device — Kaggle does not list this notebook.",
+    });
+    setMissingJob(false);
+    setError(null);
+    setNote("Marked stopped on this device.");
+  };
+
   if (!ready) {
     return <View className="flex-1 bg-background" />;
   }
@@ -311,7 +346,11 @@ export default function KaggleJobScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: insets.bottom + 40,
+        }}
       >
         <View className="rounded-card bg-card p-4">
           <View className="flex-row items-center gap-3">
@@ -555,7 +594,7 @@ export default function KaggleJobScreen() {
                 : "Kaggle is not listing any files for this run yet."}
             </Text>
           ) : (
-            <View className="rounded-card bg-card">
+            <View className="overflow-hidden rounded-card bg-card">
               {outputs.map((file, index) => {
                 const artifactId = makeArtifactId(job.jobId, file.name);
                 const saved = savedById.has(artifactId);
@@ -607,6 +646,58 @@ export default function KaggleJobScreen() {
             {error}
           </Text>
         ) : null}
+        {missingJob ? (
+          <View className="mt-4 rounded-card bg-muted p-4">
+            <Text className="font-medium">Kaggle does not list this notebook</Text>
+            <Text className="mt-1 text-[14px] leading-5 text-muted-foreground">
+              It may not be listed yet, or it may have been renamed, moved or deleted. Open it on
+              kaggle.com to check, start a new run, or mark this run stopped on this device.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open on kaggle.com"
+              className="mt-3 min-h-[44px] flex-row items-center gap-2 rounded-control bg-primary/15 px-3 active:bg-primary/20"
+              onPress={() => void WebBrowser.openBrowserAsync(job.notebookUrl)}
+            >
+              <SymbolView
+                {...symbolProps("arrow.up.right.square", { android: "open_in_new" })}
+                size={15}
+                tintColor={colors.primary}
+              />
+              <Text className="text-[14px] font-semibold text-primary">Open on kaggle.com</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start a new run"
+              className="mt-2 min-h-[44px] flex-row items-center gap-2 rounded-control bg-primary/15 px-3 active:bg-primary/20"
+              onPress={() => router.push(`/kaggle-run?from=${encodeURIComponent(job.jobId)}`)}
+            >
+              <SymbolView
+                {...symbolProps("plus.circle", { android: "add_circle" })}
+                size={15}
+                tintColor={colors.primary}
+              />
+              <Text className="text-[14px] font-semibold text-primary">Start a new run</Text>
+            </Pressable>
+            {active ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Mark cancelled and remove from active"
+                className="mt-2 min-h-[44px] flex-row items-center gap-2 rounded-control bg-destructive/10 px-3 active:opacity-70"
+                onPress={markMissingStopped}
+              >
+                <SymbolView
+                  {...symbolProps("xmark.circle", { android: "cancel" })}
+                  size={15}
+                  tintColor={colors.destructive}
+                />
+                <Text className="text-[14px] font-semibold text-destructive">
+                  Mark cancelled / remove from active
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {keyMissing ? (
           <Button variant="tinted" className="mt-3" onPress={() => router.navigate("/kaggle")}>
             Reconnect Kaggle
@@ -626,10 +717,13 @@ export default function KaggleJobScreen() {
               onPress: copyLog,
             }}
           />
-          <ScrollView ref={fullLogRef} contentContainerStyle={{ padding: 16 }}>
+          <ScrollView ref={fullLogRef} contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <Text className="font-mono text-[12px] leading-5 text-foreground">{job.log}</Text>
           </ScrollView>
-          <View className="flex-row items-center justify-between border-hairline border-border px-4 py-2">
+          <View
+            className="flex-row items-center justify-between border-t-hairline border-border px-4 pt-2"
+            style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+          >
             <Text className="text-[12px] text-muted-foreground">
               {copiedLog ? "Log copied" : "Full run log"}
             </Text>
