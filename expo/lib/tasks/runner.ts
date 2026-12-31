@@ -150,6 +150,7 @@ def run():
     quant = params["quant"]
     context_size = int(params["contextSize"])
     api_key = params.get("apiKey") or ""
+    file = params.get("file") or ""
     model_alias = MANIFEST["preset"]
     work_dir = "/kaggle/temp/cloudfree-llama"
     os.makedirs(work_dir, exist_ok=True)
@@ -195,17 +196,32 @@ def run():
     from huggingface_hub import snapshot_download
 
     model_dir = os.path.join(work_dir, "model")
+    if file:
+        patterns = [file]
+        if "-00001-of-" in file:
+            # A split GGUF loads from its first shard but needs the sibling shards beside it.
+            sibling_dir = os.path.dirname(file)
+            patterns.append((sibling_dir + "/" if sibling_dir else "") + "*.gguf")
+    elif quant:
+        patterns = [f"{quant}/*"]
+    else:
+        patterns = ["*.gguf"]
     snapshot_download(
         repo_id=repo,
-        allow_patterns=[f"{quant}/*"],
+        allow_patterns=patterns,
         local_dir=model_dir,
     )
-    shards = sorted(glob.glob(os.path.join(model_dir, quant, "*-00001-of-*.gguf")))
-    if not shards:
-        shards = sorted(glob.glob(os.path.join(model_dir, quant, "*.gguf")))
-    if not shards:
-        raise RuntimeError(f"No GGUF shards found under {quant}/ in {repo}")
-    model_path = shards[0]
+    if file:
+        model_path = os.path.join(model_dir, file)
+        if not os.path.exists(model_path):
+            raise RuntimeError(f"GGUF file not found: {file} in {repo}")
+    else:
+        shards = sorted(glob.glob(os.path.join(model_dir, quant, "*-00001-of-*.gguf")))
+        if not shards:
+            shards = sorted(glob.glob(os.path.join(model_dir, quant, "*.gguf")))
+        if not shards:
+            raise RuntimeError(f"No GGUF shards found under {quant or "."}/ in {repo}")
+        model_path = shards[0]
 
     stage("preparing", 65, note="One moment…")
     cf_bin = os.path.join(work_dir, "cloudflared")

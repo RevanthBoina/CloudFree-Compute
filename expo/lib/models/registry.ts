@@ -19,6 +19,8 @@ export interface ModelPreset {
   repository: string;
   /** Optional quantization folder inside the repository (used by GGUF chat presets). */
   quant?: string;
+  /** True for a preset built from the person's own HuggingFace link; never stored in MODEL_PRESETS. */
+  custom?: boolean;
   license: string;
   status: ModelStatus;
 }
@@ -62,6 +64,90 @@ export function findModel(id: string | null | undefined): ModelPreset | null {
 /** Presets that can run a given task; the picker and the Models screen both read this. */
 export function modelsForTask(taskType: ModelTaskType): ModelPreset[] {
   return MODEL_PRESETS.filter((preset) => preset.taskType === taskType);
+}
+
+/**
+ * The id the preset picker uses for the person's own model. It is a screen selection only:
+ * the run itself is recorded under the custom preset's own id (see customChatPreset below),
+ * and findModel still resolves nothing for it.
+ */
+export const CUSTOM_CHAT_PRESET_ID = "custom-gguf-chat";
+
+export interface HfModelInput {
+  repository: string;
+  /** Exact GGUF path inside the repository, when the link pointed at a file instead of a repo page. */
+  file?: string;
+}
+
+const HF_ID_PART = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * Reads what a person pastes for "run my own model": a HuggingFace repo page link, a .gguf file
+ * link (…/resolve/…/file.gguf or …/blob/…/file.gguf), the short hf.co host, or a plain
+ * owner/repo. Anything else is null so the screen can say so instead of guessing.
+ */
+export function parseHfModelInput(value: string): HfModelInput | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (/^https?:\/\//i.test(trimmed) || /^(www\.)?(huggingface\.co|hf\.co)\//i.test(trimmed)) {
+    let url: URL;
+    try {
+      url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    } catch {
+      return null;
+    }
+    const host = url.hostname.toLowerCase();
+    if (host !== "huggingface.co" && host !== "www.huggingface.co" && host !== "hf.co") return null;
+    const segments = url.pathname.split("/").filter(Boolean).map(decodeSegment);
+    const [owner, repo, ...rest] = segments;
+    if (!owner || !repo || !HF_ID_PART.test(owner) || !HF_ID_PART.test(repo)) return null;
+    const repository = `${owner}/${repo}`;
+    if ((rest[0] === "resolve" || rest[0] === "blob") && rest.length > 2) {
+      const file = rest.slice(2).join("/");
+      if (/\.gguf$/i.test(file)) return { repository, file };
+    }
+    return { repository };
+  }
+
+  const parts = trimmed.split("/").map((part) => part.trim()).filter(Boolean);
+  if (parts.length !== 2) return null;
+  const [owner, repo] = parts as [string, string];
+  if (!HF_ID_PART.test(owner) || !HF_ID_PART.test(repo)) return null;
+  return { repository: `${owner}/${repo}` };
+}
+
+/**
+ * A chat preset for the person's own GGUF repository, shaped exactly like a registry preset so the
+ * manifest, notebook and auto-connect path stay the one path Qwen4 already proved. It is built for
+ * one run and never added to MODEL_PRESETS; its id (the repo slug) becomes the llama-server alias
+ * the chat box connects under.
+ */
+export function customChatPreset(repository: string, quant?: string): ModelPreset {
+  const slug = (repository.split("/").pop() ?? "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  const trimmedQuant = quant?.trim() ?? "";
+  return {
+    id: slug || CUSTOM_CHAT_PRESET_ID,
+    label: slug || "Your own GGUF model",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository,
+    ...(trimmedQuant ? { quant: trimmedQuant } : {}),
+    license: "See model card",
+    status: "experimental",
+    custom: true,
+  };
 }
 
 /** What a row says under the name: the task and the accelerator it needs. */

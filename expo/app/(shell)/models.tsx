@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "@/components/navigation/AppBar";
 import { Text } from "@/components/ui/Text";
 import { useComposerClearance } from "@/lib/layout";
-import { describeModel, MODEL_PRESETS } from "@/lib/models/registry";
+import { CUSTOM_CHAT_PRESET_ID, describeModel, MODEL_PRESETS } from "@/lib/models/registry";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -89,6 +89,37 @@ export default function ModelsScreen() {
             </View>
           </View>
         ))}
+
+        <View className="mx-4 h-hairline bg-border" />
+        <View className="flex-row items-center gap-3 px-4 py-3">
+          <SymbolView
+            {...symbolProps("bubble.left.and.bubble.right", { android: "chat" })}
+            size={22}
+            tintColor={colors.primary}
+          />
+          <View className="flex-1">
+            <Text className="font-medium">Your own GGUF model</Text>
+            <Text className="mt-0.5 text-sm text-muted-foreground">
+              Chat · GPU · paste any HuggingFace link
+            </Text>
+            <Text className="mt-1 text-[12px] text-muted-foreground">
+              owner/repo or a .gguf file link
+            </Text>
+          </View>
+          <View className="items-end justify-center gap-1">
+            <Text className="text-[12px] text-muted-foreground">Custom</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Run your own GGUF model"
+              className="min-h-[44px] justify-center rounded-full bg-primary/15 px-4 active:bg-primary/20"
+              onPress={() =>
+                router.push(`/kaggle-preset?preset=${encodeURIComponent(CUSTOM_CHAT_PRESET_ID)}`)
+              }
+            >
+              <Text className="text-[13px] font-semibold text-primary">Run</Text>
+            </Pressable>
+          </View>
+        </View>
 
         <Text className="mt-6 px-4 text-sm leading-5 text-muted-foreground">
           A preset is marked experimental until a run of it has been checked end to end from this

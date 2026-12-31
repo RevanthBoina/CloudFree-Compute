@@ -28,7 +28,14 @@ import {
   type AspectRatio,
 } from "@/lib/tasks/manifest";
 import { presetNotebook } from "@/lib/tasks/runner";
-import { describeModel, findModel, MODEL_PRESETS } from "@/lib/models/registry";
+import {
+  CUSTOM_CHAT_PRESET_ID,
+  customChatPreset,
+  describeModel,
+  findModel,
+  MODEL_PRESETS,
+  parseHfModelInput,
+} from "@/lib/models/registry";
 import { goBackOrHome, openKaggleConnect, openSignIn } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -45,12 +52,22 @@ export default function KagglePresetScreen() {
   const { ready, state, signedIn, saveKaggleJob } = useEmptyFaceState();
   const account = state.kaggle.account;
 
-  const [presetId, setPresetId] = useState(
-    () =>
-      findModel(typeof params.preset === "string" ? params.preset : null)?.id ??
-      MODEL_PRESETS[0]!.id,
-  );
+  const [presetId, setPresetId] = useState(() => {
+    if (params.preset === CUSTOM_CHAT_PRESET_ID) return CUSTOM_CHAT_PRESET_ID;
+    return findModel(typeof params.preset === "string" ? params.preset : null)?.id ?? MODEL_PRESETS[0]!.id;
+  });
+  const [customLink, setCustomLink] = useState("");
+  const [customQuant, setCustomQuant] = useState("");
   const preset = findModel(presetId) ?? MODEL_PRESETS[0]!;
+  const selectedCustom = presetId === CUSTOM_CHAT_PRESET_ID;
+  const parsedCustom = useMemo(() => parseHfModelInput(customLink), [customLink]);
+  const customPreset = useMemo(
+    () => (parsedCustom ? customChatPreset(parsedCustom.repository, customQuant) : null),
+    [parsedCustom, customQuant],
+  );
+  const activePreset = selectedCustom ? customPreset : preset;
+  const shownPreset = activePreset ?? preset;
+  const showChat = selectedCustom || activePreset?.taskType === "chat";
   const [prompt, setPrompt] = useState("");
   const [aspect, setAspect] = useState<AspectRatio>(preset.taskType === "image" ? "1:1" : "16:9");
   const [count, setCount] = useState(1);
@@ -61,24 +78,32 @@ export default function KagglePresetScreen() {
   const idempotencyKey = useRef(makeIdempotencyKey());
   const chatSessionKey = useRef(`cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`);
 
-  const manifest = useMemo(
-    () =>
-      buildManifest({
-        task: preset.taskType,
-        preset: preset.id,
-        repository: preset.repository,
-        prompt,
-        params:
-          preset.taskType === "image"
-            ? imageParams(count, aspect)
-            : preset.taskType === "video"
-              ? videoParams(seconds, aspect)
-              : chatParams(preset.quant ?? "UD-IQ3_XXS", contextSize, chatSessionKey.current),
-      }),
-    [preset, prompt, count, seconds, aspect, contextSize],
-  );
+  const manifest = useMemo(() => {
+    if (!activePreset) return null;
+    return buildManifest({
+      task: activePreset.taskType,
+      preset: activePreset.id,
+      repository: activePreset.repository,
+      prompt,
+      params:
+        activePreset.taskType === "image"
+          ? imageParams(count, aspect)
+          : activePreset.taskType === "video"
+            ? videoParams(seconds, aspect)
+            : chatParams(
+                activePreset.quant ?? "",
+                contextSize,
+                chatSessionKey.current,
+                selectedCustom ? parsedCustom?.file : undefined,
+              ),
+    });
+  }, [activePreset, prompt, count, seconds, aspect, contextSize, selectedCustom, parsedCustom]);
 
   const choosePreset = (id: string) => {
+    if (id === CUSTOM_CHAT_PRESET_ID) {
+      setPresetId(id);
+      return;
+    }
     const next = findModel(id);
     if (!next) return;
     setPresetId(next.id);
@@ -87,7 +112,13 @@ export default function KagglePresetScreen() {
   };
 
   const submit = async () => {
-    if (busy || !manifest) return;
+    if (busy) return;
+    if (!activePreset || !manifest) {
+      if (selectedCustom) {
+        setError("Paste a HuggingFace repo or .gguf file link to run your own model.");
+      }
+      return;
+    }
     setError(null);
     if (!signedIn) {
       openSignIn();
@@ -104,11 +135,11 @@ export default function KagglePresetScreen() {
         openKaggleConnect();
         return;
       }
-      const minutes = preset.taskType === "image" ? 30 : preset.taskType === "video" ? 60 : 120;
+      const minutes = activePreset.taskType === "image" ? 30 : activePreset.taskType === "video" ? 60 : 120;
       const baseTitle =
-        preset.taskType === "chat"
-          ? `${preset.label} chat server`
-          : `${preset.label} · ${prompt}`;
+        activePreset.taskType === "chat"
+          ? `${activePreset.label} chat server`
+          : `${activePreset.label} · ${prompt}`;
       const target = uniquePresetRunTarget(account.username, baseTitle);
       const run: KaggleRunConfig = {
         notebookRef: target.notebookRef,
@@ -116,13 +147,13 @@ export default function KagglePresetScreen() {
         code: presetNotebook(manifest),
         language: "python",
         kernelType: "script",
-        accelerator: preset.accelerator,
+        accelerator: activePreset.accelerator,
         internet: true,
         sessionTimeoutSeconds: minutes * 60,
         datasetSources: [],
       };
       const result = await submitKaggleRun(credential, run, idempotencyKey.current);
-      if (preset.taskType === "chat") {
+      if (activePreset.taskType === "chat") {
         await saveChatSessionKey(result.jobId, chatSessionKey.current);
         chatSessionKey.current = `cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`;
       }
@@ -142,7 +173,7 @@ export default function KagglePresetScreen() {
           completedAt: result.completedAt,
           sessionId: result.sessionId,
           lastCheckedAt: Date.now(),
-          task: { kind: preset.taskType, preset: preset.id, prompt: manifest.prompt },
+          task: { kind: activePreset.taskType, preset: activePreset.id, prompt: manifest.prompt },
         },
         run,
       );
@@ -228,10 +259,83 @@ export default function KagglePresetScreen() {
                 </Pressable>
               );
             })}
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selectedCustom }}
+              accessibilityLabel="Your own GGUF model, chat"
+              className={`min-h-[64px] flex-row items-center gap-3 rounded-card px-3 py-2 ${
+                selectedCustom ? "bg-primary/15" : "bg-card active:bg-secondary"
+              }`}
+              onPress={() => choosePreset(CUSTOM_CHAT_PRESET_ID)}
+            >
+              <SymbolView
+                {...symbolProps("bubble.left.and.bubble.right", { android: "chat" })}
+                size={20}
+                tintColor={selectedCustom ? colors.primary : colors.mutedForeground}
+              />
+              <View className="flex-1">
+                <Text className="font-medium">Your own GGUF model</Text>
+                <Text className="mt-0.5 text-[13px] text-muted-foreground">
+                  Chat · GPU · paste a HuggingFace link
+                </Text>
+              </View>
+              {selectedCustom ? (
+                <SymbolView
+                  {...symbolProps("checkmark", { android: "check" })}
+                  size={16}
+                  tintColor={colors.primary}
+                />
+              ) : null}
+            </Pressable>
           </View>
 
-          {preset.taskType === "chat" ? (
+          {showChat ? (
             <>
+              {selectedCustom ? (
+                <>
+                  <Text className="mb-2 mt-6 text-[15px] font-medium">HuggingFace model link</Text>
+                  <TextInput
+                    accessibilityLabel="HuggingFace model link"
+                    className="min-h-[48px] rounded-control bg-card px-4 text-[16px] text-foreground"
+                    value={customLink}
+                    onChangeText={setCustomLink}
+                    placeholder="https://huggingface.co/owner/model-GGUF"
+                    placeholderTextColor={colors.mutedForeground}
+                    keyboardType="url"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="next"
+                  />
+                  <Text className="mb-2 mt-5 text-[15px] font-medium">Quant folder (optional)</Text>
+                  <TextInput
+                    accessibilityLabel="Quant folder (optional)"
+                    className="min-h-[48px] rounded-control bg-card px-4 text-[16px] text-foreground"
+                    value={customQuant}
+                    onChangeText={setCustomQuant}
+                    placeholder="UD-IQ3_XXS"
+                    placeholderTextColor={colors.mutedForeground}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="next"
+                  />
+                  <Text
+                    accessibilityRole={customLink.trim() && !parsedCustom ? "alert" : undefined}
+                    className={`mt-3 text-[13px] leading-5 ${
+                      customLink.trim() && !parsedCustom
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {customLink.trim() && !parsedCustom
+                      ? "That does not look like a HuggingFace repo or .gguf file link. Example: https://huggingface.co/owner/model-GGUF"
+                      : parsedCustom?.file
+                        ? `Will download ${parsedCustom.file} from ${parsedCustom.repository}.`
+                        : parsedCustom
+                          ? `Will download the GGUF files from ${parsedCustom.repository}${customQuant.trim() ? ` in the ${customQuant.trim()} folder` : " at the repo root"}.`
+                          : "Paste a repo link, a .gguf file link, or type owner/repo. It runs the same llama-server way as the chat preset above."}
+                  </Text>
+                </>
+              ) : null}
               <Text className="mb-2 mt-6 text-[15px] font-medium">Context window</Text>
               <View className="flex-row gap-2">
                 {CONTEXT_SIZES.map((value) => {
@@ -257,11 +361,15 @@ export default function KagglePresetScreen() {
                   );
                 })}
               </View>
-              <Text className="mt-4 text-[13px] leading-5 text-muted-foreground">
-                Starts llama-server with {preset.repository} ({preset.quant ?? "UD-IQ3_XXS"}) on
-                your Kaggle GPU — no Hugging Face token required. Cold start downloads the weights
-                and prints a private HTTPS chat URL into the job log.
-              </Text>
+              {activePreset ? (
+                <Text className="mt-3 text-[13px] leading-5 text-muted-foreground">
+                  {`Starts llama-server with ${activePreset.repository}${
+                    selectedCustom && parsedCustom?.file
+                      ? ` — file ${parsedCustom.file}`
+                      : ` (${activePreset.quant || "repo root"})`
+                  } on your Kaggle GPU — no Hugging Face token required. Cold start downloads the weights and prints a private HTTPS chat URL into the job log.`}
+                </Text>
+              ) : null}
             </>
           ) : (
             <>
@@ -348,14 +456,20 @@ export default function KagglePresetScreen() {
           )}
 
           <Text className="mt-4 text-[13px] leading-5 text-muted-foreground">
-            {preset.label} is {preset.status}: no run of it has been checked end to end from this
-            app yet.
-            {preset.taskType === "image"
-              ? ` ${count} image(s)`
-              : preset.taskType === "video"
-                ? ` ${seconds} seconds`
-                : ` ${contextSize} ctx`}{" "}
-            on one {preset.accelerator.toUpperCase()}, from your own Kaggle quota.
+            {selectedCustom && !activePreset ? (
+              "Your own GGUF model: paste a HuggingFace repo or .gguf file link above to enable Start."
+            ) : (
+              <>
+                {shownPreset.label} is {shownPreset.status}: no run of it has been checked end to
+                end from this app yet.
+                {shownPreset.taskType === "image"
+                  ? ` ${count} image(s)`
+                  : shownPreset.taskType === "video"
+                    ? ` ${seconds} seconds`
+                    : ` ${contextSize} ctx`}{" "}
+                on one {shownPreset.accelerator.toUpperCase()}, from your own Kaggle quota.
+              </>
+            )}
           </Text>
 
           {error ? (

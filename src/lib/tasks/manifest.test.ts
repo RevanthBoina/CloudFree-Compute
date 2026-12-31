@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   aspectOf,
   buildManifest,
+  chatParams,
   encodeManifest,
   imageParams,
   isTaskManifest,
@@ -115,5 +116,74 @@ describe("handing the manifest to the notebook", () => {
     expect(code).toContain("EMPTYFACE_STAGE");
     // The session bearer key travels inside the base64 manifest, never as a plaintext print.
     expect(code).not.toContain("cfk_testtoken");
+  });
+});
+
+describe("chat params for a person's own model", () => {
+  it("keeps an empty quant empty instead of inventing a folder", () => {
+    expect(chatParams("", 4096)).toEqual({ quant: "", contextSize: 4096 });
+    expect(chatParams("  ", 4096)).toEqual({ quant: "", contextSize: 4096 });
+  });
+
+  it("trims and keeps an exact GGUF file path", () => {
+    expect(chatParams("", 4096, "key", "  quants/model.gguf ")).toEqual({
+      quant: "",
+      contextSize: 4096,
+      apiKey: "key",
+      file: "quants/model.gguf",
+    });
+  });
+
+  it("carries the file through a built manifest and reads back", () => {
+    const manifest = buildManifest({
+      task: "chat",
+      preset: "My-Model-GGUF",
+      repository: "owner/My-Model-GGUF",
+      prompt: "",
+      params: chatParams("", 8192, "cfk_testtoken", "model-00001-of-00002.gguf"),
+    })!;
+    expect(manifest?.params).toMatchObject({ file: "model-00001-of-00002.gguf" });
+    expect(isTaskManifest(manifest)).toBe(true);
+  });
+
+  it("refuses a saved manifest whose file is not text", () => {
+    const saved = {
+      version: 1,
+      task: "chat",
+      preset: "p",
+      repository: "owner/repo",
+      prompt: "",
+      outputName: "cloudfree-chat.log",
+      params: { quant: "", contextSize: 4096, file: 5 },
+    };
+    expect(isTaskManifest(saved)).toBe(false);
+  });
+
+  it("generates a notebook that downloads the exact file and its split siblings", () => {
+    const manifest = buildManifest({
+      task: "chat",
+      preset: "My-Model-GGUF",
+      repository: "owner/My-Model-GGUF",
+      prompt: "",
+      params: chatParams("", 4096, "cfk_testtoken", "UD-Q4/model-00001-of-00002.gguf"),
+    })!;
+    const code = presetNotebook(manifest);
+    expect(code).toContain('params.get("file")');
+    expect(code).toContain("-00001-of-");
+    expect(code).toContain("GGUF file not found");
+    expect(code).not.toContain("cfk_testtoken");
+  });
+
+  it("generates a repo-root notebook when no quant folder or file is given", () => {
+    const manifest = buildManifest({
+      task: "chat",
+      preset: "My-Model-GGUF",
+      repository: "owner/My-Model-GGUF",
+      prompt: "",
+      params: chatParams("", 4096, "cfk_testtoken"),
+    })!;
+    const code = presetNotebook(manifest);
+    expect(code).toContain('"*.gguf"');
+    expect(code).toContain("snapshot_download");
   });
 });
