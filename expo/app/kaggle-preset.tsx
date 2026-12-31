@@ -16,11 +16,12 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { describeKaggleFailure, submitKaggleRun } from "@/lib/kaggle-api";
-import { readKaggleCredential } from "@/lib/kaggle-credential";
+import { readKaggleCredential, saveChatSessionKey } from "@/lib/kaggle-credential";
 import { makeIdempotencyKey, slugForTitle, type KaggleRunConfig } from "@/lib/kaggle";
 import {
   ASPECT_RATIOS,
   buildManifest,
+  chatParams,
   imageParams,
   videoParams,
   type AspectRatio,
@@ -32,6 +33,7 @@ import { useThemeColors } from "@/lib/theme";
 
 const COUNTS = [1, 2, 3, 4];
 const SECONDS = [2, 3, 4, 5];
+const CONTEXT_SIZES = [4096, 8192];
 
 /** Starts one curated preset on the connected account. The raw notebook editor stays a step away. */
 export default function KagglePresetScreen() {
@@ -51,9 +53,11 @@ export default function KagglePresetScreen() {
   const [aspect, setAspect] = useState<AspectRatio>(preset.taskType === "image" ? "1:1" : "16:9");
   const [count, setCount] = useState(1);
   const [seconds, setSeconds] = useState(5);
+  const [contextSize, setContextSize] = useState(4096);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idempotencyKey = useRef(makeIdempotencyKey());
+  const chatSessionKey = useRef(`cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`);
 
   const manifest = useMemo(
     () =>
@@ -63,16 +67,21 @@ export default function KagglePresetScreen() {
         repository: preset.repository,
         prompt,
         params:
-          preset.taskType === "image" ? imageParams(count, aspect) : videoParams(seconds, aspect),
+          preset.taskType === "image"
+            ? imageParams(count, aspect)
+            : preset.taskType === "video"
+              ? videoParams(seconds, aspect)
+              : chatParams(preset.quant ?? "UD-IQ3_XXS", contextSize, chatSessionKey.current),
       }),
-    [preset, prompt, count, seconds, aspect],
+    [preset, prompt, count, seconds, aspect, contextSize],
   );
 
   const choosePreset = (id: string) => {
     const next = findModel(id);
     if (!next) return;
     setPresetId(next.id);
-    setAspect(next.taskType === "image" ? "1:1" : "16:9");
+    if (next.taskType === "image") setAspect("1:1");
+    else if (next.taskType === "video") setAspect("16:9");
   };
 
   const submit = async () => {
@@ -89,12 +98,18 @@ export default function KagglePresetScreen() {
         setError("Your Kaggle API key is no longer on this device.");
         return;
       }
-      const minutes = preset.taskType === "image" ? 30 : 60;
+      const minutes = preset.taskType === "image" ? 30 : preset.taskType === "video" ? 60 : 120;
       const run: KaggleRunConfig = {
         notebookRef: `${account.username}/${slugForTitle(
           `${preset.id}-${Date.now().toString(36)}`,
         )}`,
-        title: `${preset.label} · ${prompt}`.trim().slice(0, 100),
+        title: (
+          preset.taskType === "chat"
+            ? `${preset.label} chat server`
+            : `${preset.label} · ${prompt}`
+        )
+          .trim()
+          .slice(0, 100),
         code: presetNotebook(manifest),
         language: "python",
         kernelType: "script",
@@ -104,6 +119,10 @@ export default function KagglePresetScreen() {
         datasetSources: [],
       };
       const result = await submitKaggleRun(credential, run, idempotencyKey.current);
+      if (preset.taskType === "chat") {
+        await saveChatSessionKey(result.jobId, chatSessionKey.current);
+        chatSessionKey.current = `cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`;
+      }
       idempotencyKey.current = makeIdempotencyKey();
       saveKaggleJob(
         {
@@ -180,9 +199,21 @@ export default function KagglePresetScreen() {
                   onPress={() => choosePreset(option.id)}
                 >
                   <SymbolView
-                    {...symbolProps(option.taskType === "image" ? "photo" : "film", {
-                      android: option.taskType === "image" ? "image" : "movie",
-                    })}
+                    {...symbolProps(
+                      option.taskType === "image"
+                        ? "photo"
+                        : option.taskType === "video"
+                          ? "film"
+                          : "bubble.left.and.bubble.right",
+                      {
+                        android:
+                          option.taskType === "image"
+                            ? "image"
+                            : option.taskType === "video"
+                              ? "movie"
+                              : "chat",
+                      },
+                    )}
                     size={20}
                     tintColor={selected ? colors.primary : colors.mutedForeground}
                   />
@@ -204,86 +235,127 @@ export default function KagglePresetScreen() {
             })}
           </View>
 
-          <Text className="mb-2 mt-6 text-[15px] font-medium">
-            {preset.taskType === "image" ? "What should it show?" : "What should happen?"}
-          </Text>
-          <TextInput
-            accessibilityLabel="Prompt"
-            className="min-h-[88px] rounded-card bg-card px-3 py-2.5 text-[16px] text-foreground"
-            placeholder={
-              preset.taskType === "image"
-                ? "A neon rooftop at night, rain on the glass"
-                : "Waves breaking at dusk, slow camera push"
-            }
-            placeholderTextColor={colors.mutedForeground}
-            value={prompt}
-            onChangeText={setPrompt}
-            multiline
-            textAlignVertical="top"
-            maxLength={2000}
-          />
+          {preset.taskType === "chat" ? (
+            <>
+              <Text className="mb-2 mt-6 text-[15px] font-medium">Context window</Text>
+              <View className="flex-row gap-2">
+                {CONTEXT_SIZES.map((value) => {
+                  const selected = value === contextSize;
+                  return (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      className={`min-h-[44px] flex-1 items-center justify-center rounded-control ${
+                        selected ? "bg-primary" : "bg-secondary active:opacity-70"
+                      }`}
+                      onPress={() => setContextSize(value)}
+                    >
+                      <Text
+                        className={`text-sm font-medium ${
+                          selected ? "text-primary-foreground" : "text-foreground"
+                        }`}
+                      >
+                        {value} tokens
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text className="mt-4 text-[13px] leading-5 text-muted-foreground">
+                Starts llama-server with {preset.repository} ({preset.quant ?? "UD-IQ3_XXS"}) on
+                your Kaggle GPU — no Hugging Face token required. Cold start downloads the weights
+                and prints a private HTTPS chat URL into the job log.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text className="mb-2 mt-6 text-[15px] font-medium">
+                {preset.taskType === "image" ? "What should it show?" : "What should happen?"}
+              </Text>
+              <TextInput
+                accessibilityLabel="Prompt"
+                className="min-h-[88px] rounded-card bg-card px-3 py-2.5 text-[16px] text-foreground"
+                placeholder={
+                  preset.taskType === "image"
+                    ? "A neon rooftop at night, rain on the glass"
+                    : "Waves breaking at dusk, slow camera push"
+                }
+                placeholderTextColor={colors.mutedForeground}
+                value={prompt}
+                onChangeText={setPrompt}
+                multiline
+                textAlignVertical="top"
+                maxLength={2000}
+              />
 
-          <Text className="mb-2 mt-6 text-[15px] font-medium">Frame</Text>
-          <View className="flex-row gap-2">
-            {ASPECT_RATIOS.map((ratio) => {
-              const selected = ratio === aspect;
-              return (
-                <Pressable
-                  key={ratio}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  className={`min-h-[44px] flex-1 items-center justify-center rounded-control ${
-                    selected ? "bg-primary" : "bg-secondary active:opacity-70"
-                  }`}
-                  onPress={() => setAspect(ratio)}
-                >
-                  <Text
-                    className={`text-sm font-medium ${
-                      selected ? "text-primary-foreground" : "text-foreground"
-                    }`}
-                  >
-                    {ratio}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+              <Text className="mb-2 mt-6 text-[15px] font-medium">Frame</Text>
+              <View className="flex-row gap-2">
+                {ASPECT_RATIOS.map((ratio) => {
+                  const selected = ratio === aspect;
+                  return (
+                    <Pressable
+                      key={ratio}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      className={`min-h-[44px] flex-1 items-center justify-center rounded-control ${
+                        selected ? "bg-primary" : "bg-secondary active:opacity-70"
+                      }`}
+                      onPress={() => setAspect(ratio)}
+                    >
+                      <Text
+                        className={`text-sm font-medium ${
+                          selected ? "text-primary-foreground" : "text-foreground"
+                        }`}
+                      >
+                        {ratio}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-          <Text className="mb-2 mt-6 text-[15px] font-medium">
-            {preset.taskType === "image" ? "Images" : "Length"}
-          </Text>
-          <View className="flex-row gap-2">
-            {(preset.taskType === "image" ? COUNTS : SECONDS).map((value) => {
-              const selected = preset.taskType === "image" ? value === count : value === seconds;
-              return (
-                <Pressable
-                  key={value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  className={`min-h-[44px] flex-1 items-center justify-center rounded-control ${
-                    selected ? "bg-primary" : "bg-secondary active:opacity-70"
-                  }`}
-                  onPress={() =>
-                    preset.taskType === "image" ? setCount(value) : setSeconds(value)
-                  }
-                >
-                  <Text
-                    className={`text-sm font-medium ${
-                      selected ? "text-primary-foreground" : "text-foreground"
-                    }`}
-                  >
-                    {preset.taskType === "image" ? value : `${value}s`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+              <Text className="mb-2 mt-6 text-[15px] font-medium">
+                {preset.taskType === "image" ? "Images" : "Length"}
+              </Text>
+              <View className="flex-row gap-2">
+                {(preset.taskType === "image" ? COUNTS : SECONDS).map((value) => {
+                  const selected = preset.taskType === "image" ? value === count : value === seconds;
+                  return (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      className={`min-h-[44px] flex-1 items-center justify-center rounded-control ${
+                        selected ? "bg-primary" : "bg-secondary active:opacity-70"
+                      }`}
+                      onPress={() =>
+                        preset.taskType === "image" ? setCount(value) : setSeconds(value)
+                      }
+                    >
+                      <Text
+                        className={`text-sm font-medium ${
+                          selected ? "text-primary-foreground" : "text-foreground"
+                        }`}
+                      >
+                        {preset.taskType === "image" ? value : `${value}s`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           <Text className="mt-4 text-[13px] leading-5 text-muted-foreground">
             {preset.label} is {preset.status}: no run of it has been checked end to end from this
             app yet.
-            {preset.taskType === "image" ? ` ${count} image(s)` : ` ${seconds} seconds`} on one{" "}
-            {preset.accelerator.toUpperCase()}, from your own Kaggle quota.
+            {preset.taskType === "image"
+              ? ` ${count} image(s)`
+              : preset.taskType === "video"
+                ? ` ${seconds} seconds`
+                : ` ${contextSize} ctx`}{" "}
+            on one {preset.accelerator.toUpperCase()}, from your own Kaggle quota.
           </Text>
 
           {error ? (

@@ -13,7 +13,13 @@ import {
 
 import { findModel, MODEL_PRESETS } from "../models/registry";
 import type { TaskRef } from "../tasks/contract";
-import { buildManifest, imageParams, videoParams, type TaskParams } from "../tasks/manifest";
+import {
+  buildManifest,
+  chatParams,
+  imageParams,
+  videoParams,
+  type TaskParams,
+} from "../tasks/manifest";
 import { presetNotebook } from "../tasks/runner";
 import type { KaggleAgentSnapshot } from "./prompt";
 
@@ -662,9 +668,11 @@ async function listAndDownload(
  * Starts a curated preset. The notebook, its parameters and its stage lines all come from the registry and the
  * task modules, so the agent cannot invent a model or a parameter the run form does not offer.
  */
-/** `2 images` or `5s`, whichever the manifest holds. */
+/** `2 images`, `5s`, or `UD-IQ3_XXS · 4096 ctx`, whichever the manifest holds. */
 function describeTaskParams(params: TaskParams): string {
-  return "count" in params ? `${params.count} image(s)` : `${params.seconds}s`;
+  if ("count" in params) return `${params.count} image(s)`;
+  if ("seconds" in params) return `${params.seconds}s`;
+  return `${params.quant} · ${params.contextSize} ctx`;
 }
 
 async function runPreset(
@@ -683,7 +691,7 @@ async function runPreset(
   }
 
   const prompt = stringArg(record, "prompt")?.trim() ?? "";
-  if (!prompt) {
+  if (preset.taskType !== "chat" && !prompt) {
     return {
       content: "prompt is required: say what the image or video should show.",
       event: { tone: "error", title: "No prompt", detail: "The preset needs a description." },
@@ -698,7 +706,9 @@ async function runPreset(
     params:
       preset.taskType === "image"
         ? imageParams(numberArg(record, "count") ?? 1, record["aspect"])
-        : videoParams(numberArg(record, "seconds") ?? 5, record["aspect"]),
+        : preset.taskType === "video"
+          ? videoParams(numberArg(record, "seconds") ?? 5, record["aspect"])
+          : chatParams(preset.quant ?? "UD-IQ3_XXS", numberArg(record, "contextSize") ?? 4096),
   });
   if (!manifest) {
     return {
@@ -721,10 +731,13 @@ async function runPreset(
     };
   }
 
-  const defaultMinutes = preset.taskType === "image" ? 30 : 60;
+  const defaultMinutes = preset.taskType === "image" ? 30 : preset.taskType === "video" ? 60 : 120;
   const minutes = clamp(numberArg(record, "minutes") ?? defaultMinutes, 1, 540);
-  const title = `${preset.label} · ${prompt}`.slice(0, 100);
-  const task: TaskRef = { kind: preset.taskType, preset: preset.id, prompt };
+  const title = (prompt ? `${preset.label} · ${prompt}` : `${preset.label} chat server`).slice(
+    0,
+    100,
+  );
+  const task: TaskRef = { kind: preset.taskType, preset: preset.id, prompt: manifest.prompt };
 
   const created = await runtime.createAndRun({
     notebookRef: `${snapshot.username}/${slugForTitle(`${preset.id}-${Date.now().toString(36)}`.slice(0, 60))}`,

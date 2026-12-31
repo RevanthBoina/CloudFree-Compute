@@ -7,6 +7,7 @@ import { SymbolView } from "expo-symbols";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { ChatConnectionError, normalizeBaseUrl, verifyProvider } from "@/lib/chat-api";
+import { modelsForTask } from "@/lib/models/registry";
 import { readProviderKey, removeProviderKey, saveProviderKey, SecureKeyStorageError } from "@/lib/secure-provider-key";
 import { useThemeColors } from "@/lib/theme";
 
@@ -151,6 +152,23 @@ export default function ProviderScreen() {
           >
             <Text className="font-semibold text-primary-foreground">{busy ? "Checking connection…" : "Verify & connect"}</Text>
           </Pressable>
+
+          {modelsForTask("chat")[0] ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Run ${modelsForTask("chat")[0]!.label} on Kaggle`}
+              className="mt-3 min-h-[48px] items-center justify-center rounded-control bg-primary/15 px-4 active:bg-primary/20"
+              onPress={() =>
+                router.push(
+                  `/kaggle-preset?preset=${encodeURIComponent(modelsForTask("chat")[0]!.id)}`,
+                )
+              }
+            >
+              <Text className="font-semibold text-primary">
+                Or run {modelsForTask("chat")[0]!.label} on your Kaggle GPU
+              </Text>
+            </Pressable>
+          ) : null}
 
           {state.provider ? (
             <View className="mt-5">

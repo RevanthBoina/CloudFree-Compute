@@ -37,7 +37,7 @@ function _knownEnums(value: unknown, shape: EnumShape): unknown {
 
 export interface CancelKaggleJobInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
   notebookRef: string;
@@ -65,7 +65,7 @@ export function cancelKaggleJob(input: CancelKaggleJobInput): Promise<CancelKagg
 
 export interface ConnectKaggleAccountInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
 }
@@ -97,7 +97,7 @@ export function disconnectKaggleAccount(): Promise<DisconnectKaggleAccountOutput
 
 export interface GetKaggleJobLogsInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
   notebookRef: string;
@@ -117,7 +117,7 @@ export function getKaggleJobLogs(input: GetKaggleJobLogsInput): Promise<GetKaggl
 
 export interface GetKaggleJobOutputsInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
   notebookRef: string;
@@ -143,7 +143,7 @@ export function getKaggleJobOutputs(input: GetKaggleJobOutputsInput): Promise<Ge
 
 export interface GetKaggleJobStatusInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
   notebookRef: string;
@@ -226,7 +226,7 @@ export function saveConversation(input: SaveConversationInput): Promise<SaveConv
 
 export interface SubmitKaggleJobInput {
   credential: {
-    username: string;
+    username?: string;
     key: string;
   };
   idempotencyKey: string;

@@ -1,7 +1,7 @@
 // The notebook code a preset runs. It is generated here rather than shipped as a .py file because the app sends
 // source text to Kaggle and Metro cannot bundle Python: one generator keeps the manifest and the notebook from
 // drifting apart. Both presets stay `experimental` until a run of this code has been checked end to end.
-import type { AspectRatio, ImageParams, TaskManifest, VideoParams } from "./manifest";
+import type { AspectRatio, ChatParams, ImageParams, TaskManifest, VideoParams } from "./manifest";
 import { encodeManifest } from "./manifest";
 
 /** Image sizes per aspect ratio; 1024 on the long edge keeps FLUX.1-schnell inside one accelerator. */
@@ -36,13 +36,17 @@ OUT_DIR = "/kaggle/working"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
-def stage(name, percent=None, note=None):
+def stage(name, percent=None, note=None, endpoint=None, model=None):
     """One machine-readable line the app turns into a stage in the task card."""
     payload = {"stage": name}
     if percent is not None:
         payload["percent"] = round(float(percent), 1)
     if note:
         payload["note"] = str(note)[:200]
+    if endpoint:
+        payload["endpoint"] = str(endpoint)[:300]
+    if model:
+        payload["model"] = str(model)[:120]
     print("EMPTYFACE_STAGE " + json.dumps(payload), flush=True)
 
 
@@ -127,12 +131,280 @@ except Exception as error:  # noqa: BLE001 - the stage line is what the app read
 `;
 }
 
+function chatBody(params: ChatParams, outputName: string): string {
+  return `
+def run():
+    import glob
+    import http.client
+    import http.server
+    import re
+    import socketserver
+    import subprocess
+    import sys
+    import threading
+    import time
+    import urllib.request
+
+    params = MANIFEST["params"]
+    repo = MANIFEST["repository"]
+    quant = params["quant"]
+    context_size = int(params["contextSize"])
+    api_key = params.get("apiKey") or ""
+    model_alias = MANIFEST["preset"]
+    work_dir = "/kaggle/temp/cloudfree-llama"
+    os.makedirs(work_dir, exist_ok=True)
+    log_path = os.path.join(OUT_DIR, "${outputName}")
+
+    stage("preparing", 5, note="Going to start…")
+    subprocess.run(["nvidia-smi"], check=False)
+
+    stage("preparing", 15, note="Starting…")
+    tag = "b13368"
+    try:
+        with urllib.request.urlopen(
+            "https://github.com/ggml-org/llama.cpp/releases/latest/download/nightly-tag.txt",
+            timeout=15,
+        ) as resp:
+            fetched = resp.read().decode("utf-8").strip()
+            if re.match(r"^b[0-9]+$", fetched):
+                tag = fetched
+    except Exception:
+        pass
+
+    bin_dir = os.path.join(work_dir, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    base_url = f"https://github.com/ggml-org/llama.cpp/releases/download/{tag}"
+    for archive in [
+        f"llama-{tag}-bin-ubuntu-cuda-12.8-x64.tar.gz",
+        f"cudart-llama-{tag}-bin-ubuntu-cuda-12.8-x64.tar.gz",
+    ]:
+        dest = os.path.join(work_dir, archive)
+        subprocess.run(["curl", "-fsSL", "-L", f"{base_url}/{archive}", "-o", dest], check=True)
+        subprocess.run(["tar", "-xzf", dest, "-C", bin_dir], check=True)
+
+    server_candidates = glob.glob(os.path.join(bin_dir, "**", "llama-server"), recursive=True)
+    if not server_candidates:
+        raise RuntimeError("llama-server binary not found after extracting " + tag)
+    server_bin = server_candidates[0]
+    server_dir = os.path.dirname(server_bin)
+    os.chmod(server_bin, 0o755)
+    lib_dirs = sorted(set([server_dir] + [os.path.dirname(p) for p in glob.glob(os.path.join(bin_dir, "**", "*.so*"), recursive=True)]))
+
+    stage("preparing", 35, note="One moment…")
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", "huggingface_hub"], check=True)
+    from huggingface_hub import snapshot_download
+
+    model_dir = os.path.join(work_dir, "model")
+    snapshot_download(
+        repo_id=repo,
+        allow_patterns=[f"{quant}/*"],
+        local_dir=model_dir,
+    )
+    shards = sorted(glob.glob(os.path.join(model_dir, quant, "*-00001-of-*.gguf")))
+    if not shards:
+        shards = sorted(glob.glob(os.path.join(model_dir, quant, "*.gguf")))
+    if not shards:
+        raise RuntimeError(f"No GGUF shards found under {quant}/ in {repo}")
+    model_path = shards[0]
+
+    stage("preparing", 65, note="One moment…")
+    cf_bin = os.path.join(work_dir, "cloudflared")
+    subprocess.run(
+        [
+            "curl", "-fsSL", "-L",
+            "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64",
+            "-o", cf_bin,
+        ],
+        check=True,
+    )
+    os.chmod(cf_bin, 0o755)
+
+    stage("running", 75, note="Starting…")
+    env = os.environ.copy()
+    env["LD_LIBRARY_PATH"] = ":".join(lib_dirs + [env.get("LD_LIBRARY_PATH", "")])
+    cmd = [
+        server_bin,
+        "--model", model_path,
+        "--alias", model_alias,
+        "--host", "127.0.0.1",
+        "--port", "8081",
+        "-c", str(context_size),
+        "-ngl", "99",
+        "--load-mode", "mmap",
+        "--lazy-mode", "on",
+        "-ot", "per_layer_token_embd=CPU",
+        "--temp", "0.7",
+        "--top-p", "0.8",
+        "--top-k", "20",
+        "--min-p", "0.0",
+        "--presence-penalty", "1.5",
+    ]
+    if api_key:
+        cmd += ["--api-key", api_key]
+
+    log_file = open(log_path, "w", encoding="utf-8")
+    server = subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT, env=env)
+
+    healthy = False
+    for attempt in range(180):
+        if server.poll() is not None:
+            log_file.flush()
+            with open(log_path, "r", encoding="utf-8", errors="replace") as rf:
+                tail = rf.read()[-2000:]
+            print(tail, flush=True)
+            raise RuntimeError(f"llama-server exited early with code {server.returncode}")
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8081/health", timeout=2) as resp:
+                if resp.status == 200:
+                    healthy = True
+                    break
+        except Exception:
+            pass
+        if attempt % 10 == 0:
+            stage("running", 80, note="One moment…")
+        time.sleep(2)
+
+    if not healthy:
+        server.terminate()
+        raise RuntimeError("llama-server did not become healthy in time")
+
+    stop_event = threading.Event()
+
+    # Tiny same-port proxy so POST /v1/stop shuts down Kaggle cleanly even if the API denies kernelSessions.cancel.
+    class ProxyHandler(http.server.BaseHTTPRequestHandler):
+        def _cors(self):
+            origin = self.headers.get("Origin") or "*"
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Headers", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+        def do_OPTIONS(self):
+            self.send_response(200)
+            self._cors()
+            self.end_headers()
+
+        def _forward(self):
+            if self.path.rstrip("/") == "/v1/stop" and self.command == "POST":
+                auth = self.headers.get("Authorization", "")
+                if api_key and auth != f"Bearer {api_key}":
+                    self.send_response(401)
+                    self._cors()
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"stopping":true}')
+                self.wfile.flush()
+                stop_event.set()
+                return
+
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length) if length > 0 else None
+            headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}
+            conn = http.client.HTTPConnection("127.0.0.1", 8081, timeout=180)
+            try:
+                conn.request(self.command, self.path, body=body, headers=headers)
+                resp = conn.getresponse()
+                self.send_response(resp.status)
+                for k, v in resp.getheaders():
+                    if k.lower() in ("transfer-encoding", "connection", "access-control-allow-origin", "access-control-allow-headers", "access-control-allow-methods", "content-length"):
+                        continue
+                    self.send_header(k, v)
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self._cors()
+                self.end_headers()
+                while True:
+                    chunk = resp.read1(1024) if hasattr(resp, "read1") else resp.read(128)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            finally:
+                conn.close()
+
+        def do_GET(self):
+            self._forward()
+
+        def do_POST(self):
+            self._forward()
+
+        def log_message(self, fmt, *args):
+            pass
+
+    class ReusableServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    proxy = ReusableServer(("127.0.0.1", 8080), ProxyHandler)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+
+    stage("finishing", 92, note="Almost ready…")
+    tunnel = subprocess.Popen(
+        [cf_bin, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8080"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    tunnel_url = None
+    deadline = time.time() + 90
+    while time.time() < deadline:
+        if tunnel.poll() is not None:
+            break
+        line = tunnel.stdout.readline() if tunnel.stdout else ""
+        if not line:
+            time.sleep(0.2)
+            continue
+        match = re.search(r"https://[a-z0-9-]+\\.trycloudflare\\.com", line)
+        if match:
+            tunnel_url = match.group(0)
+            break
+
+    if not tunnel_url:
+        proxy.shutdown()
+        server.terminate()
+        tunnel.terminate()
+        raise RuntimeError("cloudflared did not print a trycloudflare.com URL")
+
+    stage(
+        "ready",
+        100,
+        note="Ready!",
+        endpoint=f"{tunnel_url}/v1",
+        model=model_alias,
+    )
+
+    try:
+        while not stop_event.is_set() and server.poll() is None and tunnel.poll() is None:
+            time.sleep(2)
+        if stop_event.is_set():
+            stage("stopped", 100, note="Stopped")
+    finally:
+        proxy.shutdown()
+        for proc in (tunnel, server):
+            if proc.poll() is None:
+                proc.terminate()
+        log_file.close()
+
+
+try:
+    run()
+except Exception as error:  # noqa: BLE001 - the stage line is what the app reads
+    fail(error)
+`;
+}
+
 /** The whole notebook for one manifest, ready to send to Kaggle. */
 export function presetNotebook(manifest: TaskManifest): string {
   return (
     header(manifest) +
     (manifest.task === "image"
       ? imageBody(manifest.params as ImageParams, manifest.outputName)
-      : videoBody(manifest.params as VideoParams, manifest.outputName))
+      : manifest.task === "video"
+        ? videoBody(manifest.params as VideoParams, manifest.outputName)
+        : chatBody(manifest.params as ChatParams, manifest.outputName))
   );
 }

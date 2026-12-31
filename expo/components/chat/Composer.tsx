@@ -1,7 +1,7 @@
 // The ChatBAR: one line of message, one row of choices, and a send arrow. Compact by design — the conversation
 // above it is the screen, not the input box.
 import { SymbolView } from "expo-symbols";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
 import { modeLabel, modelLabel, type ComposerSettings } from "@/lib/composer";
@@ -18,6 +18,8 @@ export function Composer({
   sending,
   canSend,
   onSend,
+  onStop,
+  onToggleThinking,
   onOpenModelPicker,
   onOpenModePicker,
   onConnectProvider,
@@ -33,6 +35,8 @@ export function Composer({
   sending: boolean;
   canSend: boolean;
   onSend(): void;
+  onStop(): void;
+  onToggleThinking(): void;
   onOpenModelPicker(): void;
   onOpenModePicker(): void;
   onConnectProvider(): void;
@@ -72,30 +76,42 @@ export function Composer({
             onSubmitEditing={onSend}
             autoCorrect
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={sending ? "Waiting for the reply" : "Send message"}
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
-            hitSlop={6}
-            className={`mb-1 min-h-[34px] min-w-[34px] items-center justify-center rounded-full ${
-              canSend ? "bg-primary active:opacity-80" : "bg-secondary"
-            }`}
-            onPress={onSend}
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color={colors.mutedForeground} />
-            ) : (
+          {sending ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Stop generating"
+              hitSlop={6}
+              className="mb-1 min-h-[34px] min-w-[34px] items-center justify-center rounded-full bg-foreground active:opacity-80"
+              onPress={onStop}
+            >
+              <SymbolView
+                {...symbolProps("stop.fill", { android: "stop" })}
+                size={14}
+                tintColor={colors.background}
+              />
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              accessibilityState={{ disabled: !canSend }}
+              disabled={!canSend}
+              hitSlop={6}
+              className={`mb-1 min-h-[34px] min-w-[34px] items-center justify-center rounded-full ${
+                canSend ? "bg-primary active:opacity-80" : "bg-secondary"
+              }`}
+              onPress={onSend}
+            >
               <SymbolView
                 {...symbolProps("arrow.up", { android: "arrow_upward" })}
                 size={18}
                 tintColor={canSend ? colors.primaryForeground : colors.mutedForeground}
               />
-            )}
-          </Pressable>
+            </Pressable>
+          )}
         </View>
 
-        <View className="flex-row items-center gap-1.5 pb-0.5 pl-1">
+        <View className="flex-row flex-wrap items-center gap-1.5 pb-0.5 pl-1">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Mode, ${modeLabel(settings.mode)}`}
@@ -111,26 +127,52 @@ export function Composer({
             />
           </Pressable>
           {providerConnected ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Model, ${modelLabel(settings, providerModelId)}`}
-              accessibilityHint="Choose the model for your next message"
-              className="min-h-[26px] flex-row items-center gap-1 rounded-full bg-secondary px-2 active:opacity-70"
-              onPress={onOpenModelPicker}
-            >
-              <Text className="text-[12px] text-foreground" numberOfLines={1}>
-                {settings.mode === "chat"
-                  ? `Model: ${modelLabel(settings, providerModelId)}`
-                  : settings.presetId
-                    ? (findModel(settings.presetId)?.label ?? settings.presetId)
-                    : "Preset: Auto"}
-              </Text>
-              <SymbolView
-                {...symbolProps("chevron.down", { android: "expand_more" })}
-                size={10}
-                tintColor={colors.mutedForeground}
-              />
-            </Pressable>
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Model, ${modelLabel(settings, providerModelId)}`}
+                accessibilityHint="Choose the model for your next message"
+                className="min-h-[26px] flex-row items-center gap-1 rounded-full bg-secondary px-2 active:opacity-70"
+                onPress={onOpenModelPicker}
+              >
+                <Text className="text-[12px] text-foreground" numberOfLines={1}>
+                  {settings.mode === "chat"
+                    ? `Model: ${modelLabel(settings, providerModelId)}`
+                    : settings.presetId
+                      ? (findModel(settings.presetId)?.label ?? settings.presetId)
+                      : "Preset: Auto"}
+                </Text>
+                <SymbolView
+                  {...symbolProps("chevron.down", { android: "expand_more" })}
+                  size={10}
+                  tintColor={colors.mutedForeground}
+                />
+              </Pressable>
+              {settings.mode === "chat" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ checked: settings.thinking }}
+                  accessibilityLabel={settings.thinking ? "Thinking on" : "Thinking off"}
+                  className={`min-h-[26px] flex-row items-center gap-1 rounded-full px-2 active:opacity-70 ${
+                    settings.thinking ? "bg-primary/15" : "bg-secondary"
+                  }`}
+                  onPress={onToggleThinking}
+                >
+                  <SymbolView
+                    {...symbolProps("sparkles", { android: "auto_awesome" })}
+                    size={11}
+                    tintColor={settings.thinking ? colors.primary : colors.mutedForeground}
+                  />
+                  <Text
+                    className={`text-[12px] ${
+                      settings.thinking ? "font-medium text-primary" : "text-muted-foreground"
+                    }`}
+                  >
+                    Thinking
+                  </Text>
+                </Pressable>
+              ) : null}
+            </>
           ) : (
             <Pressable
               accessibilityRole="button"

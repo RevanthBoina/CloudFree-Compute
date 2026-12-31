@@ -46,4 +46,21 @@ describe("reading a notebook's stage lines", () => {
     const log = `stdout: ${line('{"stage":"finishing","percent":90}')} done`;
     expect(latestProgress(log)?.stage).toBe("finishing");
   });
+
+  it("extracts and keeps the latest HTTPS chat endpoint across later stage updates", async () => {
+    const { latestEndpoint } = await import("../../../expo/lib/tasks/progress");
+    const log = [
+      line(
+        '{"stage":"ready","percent":100,"note":"ready","endpoint":"https://abc-123.trycloudflare.com/v1/","model":"qwen4-35b-a3b-iq3"}',
+      ),
+      line('{"stage":"running","note":"alive"}'),
+    ].join("\n");
+    expect(latestEndpoint(log)).toEqual({
+      endpoint: "https://abc-123.trycloudflare.com/v1",
+      model: "qwen4-35b-a3b-iq3",
+    });
+    expect(
+      latestEndpoint(line('{"stage":"ready","endpoint":"http://insecure.example/v1"}')),
+    ).toBeNull();
+  });
 });

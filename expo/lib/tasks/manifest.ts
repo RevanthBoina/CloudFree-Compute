@@ -18,7 +18,16 @@ export interface VideoParams {
   seconds: number;
 }
 
-export type TaskParams = ImageParams | VideoParams;
+export interface ChatParams {
+  /** Quantization folder inside the GGUF repo, e.g. `UD-IQ3_XXS`. */
+  quant: string;
+  /** Token context window passed to llama-server. */
+  contextSize: number;
+  /** Optional per-session bearer key enforced by llama-server (never logged). */
+  apiKey?: string;
+}
+
+export type TaskParams = ImageParams | VideoParams | ChatParams;
 
 export interface TaskManifest {
   version: 1;
@@ -50,8 +59,24 @@ export function videoParams(seconds: unknown, aspect: unknown): VideoParams {
   return { aspect: aspectOf(aspect, "16:9"), seconds: Math.min(5, Math.max(2, parsed)) };
 }
 
+export function chatParams(quant: unknown, contextSize: unknown, apiKey?: string): ChatParams {
+  const q = typeof quant === "string" && quant.trim().length > 0 ? quant.trim() : "UD-IQ3_XXS";
+  const ctx =
+    typeof contextSize === "number" && Number.isFinite(contextSize)
+      ? Math.round(contextSize)
+      : 4096;
+  const trimmedKey = typeof apiKey === "string" ? apiKey.trim() : "";
+  return {
+    quant: q.slice(0, 40),
+    contextSize: Math.min(32768, Math.max(1024, ctx)),
+    ...(trimmedKey ? { apiKey: trimmedKey.slice(0, 128) } : {}),
+  };
+}
+
 export function outputNameFor(task: TaskKind): string {
-  return task === "image" ? "cloudfree.png" : "cloudfree.mp4";
+  if (task === "image") return "cloudfree.png";
+  if (task === "video") return "cloudfree.mp4";
+  return "cloudfree-chat.log";
 }
 
 /** A manifest, or null when a field could not be read as itself. Nothing is defaulted in a saved record. */
@@ -63,7 +88,7 @@ export function buildManifest(input: {
   params: TaskParams;
 }): TaskManifest | null {
   const prompt = input.prompt.replace(/\s+$/g, "").slice(0, MAX_PROMPT_LENGTH);
-  if (prompt.trim().length === 0) return null;
+  if (input.task !== "chat" && prompt.trim().length === 0) return null;
   if (input.preset.length === 0 || input.preset.length > 100) return null;
   if (input.repository.length === 0 || input.repository.length > MAX_REPOSITORY_LENGTH) return null;
   if (!isTaskKind(input.task)) return null;
@@ -72,11 +97,17 @@ export function buildManifest(input: {
     task: input.task,
     preset: input.preset,
     repository: input.repository,
-    prompt,
+    prompt: input.task === "chat" && prompt.trim().length === 0 ? "Chat server" : prompt,
     params:
       input.task === "image"
         ? imageParams((input.params as ImageParams).count, (input.params as ImageParams).aspect)
-        : videoParams((input.params as VideoParams).seconds, (input.params as VideoParams).aspect),
+        : input.task === "video"
+          ? videoParams((input.params as VideoParams).seconds, (input.params as VideoParams).aspect)
+          : chatParams(
+              (input.params as ChatParams).quant,
+              (input.params as ChatParams).contextSize,
+              (input.params as ChatParams).apiKey,
+            ),
     outputName: outputNameFor(input.task),
   };
 }
@@ -89,6 +120,10 @@ export function isTaskManifest(value: unknown): value is TaskManifest {
   if (typeof manifest.preset !== "string" || typeof manifest.repository !== "string") return false;
   if (typeof manifest.prompt !== "string" || typeof manifest.outputName !== "string") return false;
   if (!manifest.params || typeof manifest.params !== "object") return false;
+  if (manifest.task === "chat") {
+    const params = manifest.params as Partial<ChatParams>;
+    return typeof params.quant === "string" && typeof params.contextSize === "number";
+  }
   const params = manifest.params as Partial<ImageParams & VideoParams>;
   if (typeof params.aspect !== "string") return false;
   return manifest.task === "image"

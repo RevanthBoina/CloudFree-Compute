@@ -11,12 +11,15 @@ export interface ComposerSettings {
   modelId: string | null;
   /** The preset an Image or Video message runs; null means the first preset for that task. */
   presetId: string | null;
+  /** When true, passes enable_thinking=true to chat endpoints that support reasoning mode. */
+  thinking: boolean;
 }
 
 export const DEFAULT_COMPOSER: ComposerSettings = {
   mode: "chat",
   modelId: null,
   presetId: null,
+  thinking: false,
 };
 
 const MODES: readonly ComposerMode[] = ["chat", "image", "video"];
@@ -39,6 +42,7 @@ export function sanitizeComposerSettings(value: unknown): ComposerSettings {
       typeof saved.presetId === "string" && saved.presetId.trim().length > 0
         ? saved.presetId.trim()
         : null,
+    thinking: saved.thinking === true,
   };
 }
 

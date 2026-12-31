@@ -83,7 +83,7 @@ export function kaggleApiError(error: unknown): Error {
 function ownedNotebook(notebookRef: string, credential: KaggleCredentials) {
   const notebook = parseNotebookRef(notebookRef);
   if (!notebook) throw apiError(400, "Use a notebook reference in the form owner/notebook-slug.");
-  if (!isOwnedBy(notebook.owner, credential.username)) {
+  if (credential.username && !isOwnedBy(notebook.owner, credential.username)) {
     throw apiError(
       403,
       "That notebook belongs to another Kaggle account. Use a notebook your connected account owns.",
@@ -117,7 +117,8 @@ async function explainRefusal(
   error: unknown,
 ): Promise<unknown> {
   if (!(error instanceof KaggleFailure) || error.kind !== "permission") return error;
-  const own = await listedRefs(credential, credential.username);
+  const accountUsername = credential.username?.trim();
+  const own = await listedRefs(credential, accountUsername);
   const underThisName = own?.includes(notebook.ref.toLowerCase()) ?? false;
   if (underThisName) {
     return new KaggleFailure(
@@ -133,13 +134,13 @@ async function explainRefusal(
   const elsewhere = canonical.find(
     (ref) =>
       ref.endsWith(`/${notebook.slug.toLowerCase()}`) &&
-      !ref.startsWith(`${credential.username.trim().toLowerCase()}/`),
+      (!accountUsername || !ref.startsWith(`${accountUsername.toLowerCase()}/`)),
   );
   if (elsewhere) {
     return new KaggleFailure(
       "notFound",
       404,
-      `Kaggle lists this notebook as ${elsewhere}, but CloudFree-Compute is connected as ${credential.username}. Reconnect with the Kaggle username ${elsewhere.split("/")[0]}, then start the run again.`,
+      `Kaggle lists this notebook as ${elsewhere}, but CloudFree-Compute is connected as ${accountUsername ?? "another account"}. Reconnect with the Kaggle username ${elsewhere.split("/")[0]}, then start the run again.`,
     );
   }
 
@@ -250,7 +251,7 @@ export async function submitRun(
   // Kaggle answers a push with the ref it actually created. Using that ref, rather than the one that was asked
   // for, is what keeps the tracked run the same notebook every later call reads.
   const created = parseNotebookRef(pushed.ref);
-  if (created && !isOwnedBy(created.owner, request.credential.username)) {
+  if (created && request.credential.username && !isOwnedBy(created.owner, request.credential.username)) {
     throw apiError(
       409,
       `Kaggle created this run under the account ${created.owner}, but CloudFree-Compute is connected as ${request.credential.username}. Reconnect with the Kaggle username ${created.owner}, then submit again.`,
@@ -272,7 +273,7 @@ export async function submitRun(
   const now = Date.now();
   const job: KaggleJobRecord = {
     jobId: jobIdFor(target.ref, versionLabel),
-    username: request.credential.username,
+    username: request.credential.username?.trim() || target.owner,
     notebookRef: target.ref,
     notebookUrl: pushed.url || notebookUrlFor(target.ref),
     title: request.spec.title,

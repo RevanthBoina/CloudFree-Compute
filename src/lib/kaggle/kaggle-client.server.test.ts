@@ -89,11 +89,34 @@ describe("verifying a pasted key", () => {
     );
   });
 
-  it("uses a bearer token when the key is one of Kaggle's access tokens", async () => {
-    respond = () => json([]);
-    await verifyKaggleCredentials({ username: "revanth", key: "KGAT_abcdef1234567890" });
+  it("uses a bearer token and resolves the username from /v1/hello without needing one supplied", async () => {
+    respond = (url) =>
+      url.includes("/v1/hello") ? json({ userName: "revanthboina019" }) : json([]);
+    const account = await verifyKaggleCredentials({ key: "KGAT_abcdef1234567890" });
 
+    expect(account).toEqual({ username: "revanthboina019", hasNotebooks: false });
+    expect(calls[0]?.url).toBe("https://www.kaggle.com/api/v1/hello");
     expect(calls[0]?.headers.get("Authorization")).toBe("Bearer KGAT_abcdef1234567890");
+    expect(calls[1]?.url).toBe(
+      "https://www.kaggle.com/api/v1/kernels/list?group=profile&page_size=1&page=1",
+    );
+  });
+
+  it("falls back to group=profile listing when /v1/hello is not served", async () => {
+    respond = (url) =>
+      url.includes("/v1/hello")
+        ? new Response("not found", { status: 404 })
+        : json([{ ref: "revanth/emptyface-run" }]);
+    const account = await verifyKaggleCredentials({ key: "KGAT_abcdef1234567890" });
+
+    expect(account).toEqual({ username: "revanth", hasNotebooks: true });
+  });
+
+  it("refuses a bare non-KGAT key when no username is supplied", async () => {
+    await expect(verifyKaggleCredentials({ key: "abcdef1234567890" })).rejects.toMatchObject({
+      kind: "credentials",
+    });
+    expect(calls).toHaveLength(0);
   });
 
   it("accepts the service call's answer to a key that has already passed the list check", async () => {

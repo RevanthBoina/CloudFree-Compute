@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -13,9 +15,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloudFreeMark } from "@/components/CloudFreeMark";
 import { Composer } from "@/components/chat/Composer";
+import { copyPlainText, MarkdownMessage } from "@/components/chat/MarkdownMessage";
 import { PickerSheet } from "@/components/chat/PickerSheet";
 import { QueueStrip } from "@/components/chat/QueueStrip";
 import { AppBar } from "@/components/navigation/AppBar";
+import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { buildComposedPrompt, kaggleSnapshotOf } from "@/lib/agent/prompt";
 import { createKaggleAgentRuntime } from "@/lib/agent/runtime";
@@ -31,10 +35,31 @@ import {
   NEW_CHAT_DRAFT_KEY,
   type ComposerMode,
 } from "@/lib/composer";
+import {
+  isActiveStatus,
+  makeIdempotencyKey,
+  slugForTitle,
+  type KaggleRunConfig,
+} from "@/lib/kaggle";
+import {
+  describeKaggleFailure,
+  fetchKaggleLogs,
+  fetchKaggleStatus,
+  stopKaggleRun,
+  submitKaggleRun,
+} from "@/lib/kaggle-api";
+import {
+  readChatSessionKey,
+  readKaggleCredential,
+  saveChatSessionKey,
+} from "@/lib/kaggle-credential";
 import { modelsForTask } from "@/lib/models/registry";
+import { buildManifest, chatParams } from "@/lib/tasks/manifest";
+import { latestEndpoint, latestProgress } from "@/lib/tasks/progress";
+import { presetNotebook } from "@/lib/tasks/runner";
 import { makeChatEvent, type ChatEvent, type ChatMessage } from "@/lib/conversation";
 import { summarizeCompute } from "@/lib/compute-summary";
-import { readProviderKey } from "@/lib/secure-provider-key";
+import { readProviderKey, removeProviderKey, saveProviderKey } from "@/lib/secure-provider-key";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -57,6 +82,7 @@ export default function ChatScreen() {
   const {
     state,
     ready,
+    signedIn,
     storageIssue,
     createConversation,
     startTurn,
@@ -66,13 +92,18 @@ export default function ChatScreen() {
     applyKaggleStatus,
     addKaggleArtifacts,
     setComposerSettings,
+    setProvider,
     saveDraft,
   } = useEmptyFaceState();
   const [sending, setSending] = useState(false);
   const [sendIssue, setSendIssue] = useState<string | null>(null);
+  const [startingServer, setStartingServer] = useState(false);
+  const [stoppingServer, setStoppingServer] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
   const [modelPicker, setModelPicker] = useState(false);
   const [modePicker, setModePicker] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const conversation =
     state.conversations.find((item) => item.id === state.activeConversationId) ?? null;
@@ -139,15 +170,191 @@ export default function ChatScreen() {
     [saveKaggleJob, updateKaggleJob, applyKaggleStatus, addKaggleArtifacts],
   );
 
+  const defaultChatPreset = useMemo(() => modelsForTask("chat")[0] ?? null, []);
+  const activeChatJob = useMemo(
+    () =>
+      kaggle.jobs.find((job) => job.task?.kind === "chat" && isActiveStatus(job.status)) ?? null,
+    [kaggle.jobs],
+  );
+  const activeChatProgress = useMemo(
+    () => (activeChatJob ? latestProgress(activeChatJob.log ?? null) : null),
+    [activeChatJob],
+  );
+  const autoConnectedRef = useRef<string | null>(null);
+
+  // While a chat server notebook is booting on Kaggle, poll its log and auto-connect the chat box when ready.
+  useEffect(() => {
+    if (!ready || !activeChatJob || state.provider) return;
+    const live = latestEndpoint(activeChatJob.log ?? null);
+    if (live && autoConnectedRef.current !== activeChatJob.jobId) {
+      autoConnectedRef.current = activeChatJob.jobId;
+      void (async () => {
+        try {
+          const sessionKey = (await readChatSessionKey(activeChatJob.jobId)) ?? "kaggle-local";
+          await saveProviderKey(sessionKey);
+          setProvider({
+            baseUrl: live.endpoint,
+            modelId: live.model ?? activeChatJob.task?.preset ?? "qwen4-35b-a3b-iq3",
+          });
+        } catch {
+          autoConnectedRef.current = null;
+          setServerError("Server is ready, but saving the connection failed. Open the run to connect.");
+        }
+      })();
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      try {
+        const credential = await readKaggleCredential();
+        if (cancelled || !credential) return;
+        const target = {
+          notebookRef: activeChatJob.notebookRef,
+          versionLabel: activeChatJob.versionLabel,
+        };
+        const [status, logs] = await Promise.allSettled([
+          fetchKaggleStatus(credential, target),
+          fetchKaggleLogs(credential, target),
+        ]);
+        if (cancelled) return;
+        if (status.status === "fulfilled") applyKaggleStatus(activeChatJob.jobId, status.value);
+        if (logs.status === "fulfilled" && logs.value.log) {
+          updateKaggleJob(activeChatJob.jobId, {
+            log: logs.value.log,
+            logFetchedAt: logs.value.fetchedAt,
+          });
+        }
+      } catch {
+        // Retry quietly on the next tick.
+      }
+      if (!cancelled) timer = setTimeout(() => void tick(), 10_000);
+    };
+    timer = setTimeout(() => void tick(), 2_000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [ready, activeChatJob, state.provider, applyKaggleStatus, updateKaggleJob, setProvider]);
+
+  const startChatServer = async () => {
+    if (startingServer || !defaultChatPreset || !kaggle.account) return;
+    setServerError(null);
+    setStartingServer(true);
+    try {
+      const credential = await readKaggleCredential();
+      if (!credential) {
+        setServerError("Your Kaggle API token is no longer on this device. Connect Kaggle again.");
+        return;
+      }
+      const sessionKey = `cfk_${makeIdempotencyKey().replace(/[^A-Za-z0-9]/g, "")}`;
+      const manifest = buildManifest({
+        task: "chat",
+        preset: defaultChatPreset.id,
+        repository: defaultChatPreset.repository,
+        prompt: "",
+        params: chatParams(defaultChatPreset.quant ?? "UD-IQ3_XXS", 4096, sessionKey),
+      });
+      if (!manifest) {
+        setServerError("Could not build the chat server manifest.");
+        return;
+      }
+      const run: KaggleRunConfig = {
+        notebookRef: `${kaggle.account.username}/${slugForTitle(
+          `${defaultChatPreset.id}-${Date.now().toString(36)}`,
+        )}`,
+        title: `${defaultChatPreset.label} chat server`.slice(0, 100),
+        code: presetNotebook(manifest),
+        language: "python",
+        kernelType: "script",
+        accelerator: defaultChatPreset.accelerator,
+        internet: true,
+        sessionTimeoutSeconds: 120 * 60,
+        datasetSources: [],
+      };
+      const result = await submitKaggleRun(credential, run, makeIdempotencyKey());
+      await saveChatSessionKey(result.jobId, sessionKey);
+      saveKaggleJob(
+        {
+          jobId: result.jobId,
+          username: result.username,
+          notebookRef: result.notebookRef,
+          notebookUrl: result.notebookUrl,
+          title: result.title,
+          versionLabel: result.versionLabel,
+          versionNumber: result.versionNumber,
+          status: result.status,
+          failureMessage: result.failureMessage,
+          submittedAt: result.submittedAt,
+          completedAt: result.completedAt,
+          sessionId: result.sessionId,
+          lastCheckedAt: Date.now(),
+          task: { kind: "chat", preset: defaultChatPreset.id, prompt: manifest.prompt },
+        },
+        run,
+      );
+    } catch (thrown) {
+      setServerError(describeKaggleFailure(thrown));
+    } finally {
+      setStartingServer(false);
+    }
+  };
+
+  const stopServer = async () => {
+    if (stoppingServer) return;
+    setStoppingServer(true);
+    setServerError(null);
+    abortRef.current?.abort();
+    try {
+      const provider = state.provider;
+      if (provider?.baseUrl) {
+        const key = await readProviderKey();
+        if (key) {
+          await fetch(`${provider.baseUrl.replace(/\/+$/, "")}/stop`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${key}` },
+          }).catch(() => {});
+        }
+      }
+      if (activeChatJob) {
+        const credential = await readKaggleCredential();
+        if (credential) {
+          await stopKaggleRun(credential, {
+            notebookRef: activeChatJob.notebookRef,
+            versionLabel: activeChatJob.versionLabel,
+            sessionId: activeChatJob.sessionId,
+          }).catch(() => {});
+        }
+        applyKaggleStatus(activeChatJob.jobId, {
+          status: "cancelRequested",
+          failureMessage: null,
+          sessionId: activeChatJob.sessionId,
+          checkedAt: Date.now(),
+        });
+      }
+      await removeProviderKey().catch(() => {});
+      setProvider(null);
+    } finally {
+      setStoppingServer(false);
+    }
+  };
+
   useEffect(() => {
     setSendIssue(null);
   }, [conversation?.id]);
+
+  const stopGenerating = () => {
+    abortRef.current?.abort();
+  };
 
   const runReply = async (
     conversationId: string,
     assistantId: string,
     requestMessages: Array<Pick<ChatMessage, "role" | "content">>,
   ) => {
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSending(true);
     setSendIssue(null);
     let content = "";
@@ -186,6 +393,8 @@ export default function ChatScreen() {
             modelId: composer.modelId ?? provider.modelId,
             apiKey,
             messages: request,
+            thinking: composer.thinking,
+            signal: controller.signal,
             ...(tools.length > 0 ? { tools } : {}),
           }),
         onText: (text) => {
@@ -211,6 +420,10 @@ export default function ChatScreen() {
       }
       show("complete");
     } catch (error) {
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+        show("complete");
+        return;
+      }
       const message =
         error instanceof ChatConnectionError
           ? error.message
@@ -224,6 +437,7 @@ export default function ChatScreen() {
       );
       setSendIssue(message);
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setSending(false);
       setWorking(null);
     }
@@ -275,8 +489,85 @@ export default function ChatScreen() {
           ? kaggle.account
             ? "Ask a question, or let the agent run a notebook on your Kaggle account."
             : "Your new conversation is ready."
-          : "Connect a text model to start chatting below."}
+          : activeChatJob
+            ? "Starting…"
+            : kaggle.account
+              ? "Start the server to begin chatting."
+              : "Connect your Kaggle API token to start chatting — no Hugging Face key needed."}
       </Text>
+      {!state.provider ? (
+        <View className="mt-5 w-full max-w-[320px] gap-2.5">
+          {activeChatJob ? (
+            <View className="rounded-card border border-border bg-card p-4">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Kaggle server run"
+                className="flex-row items-center gap-3 active:opacity-80"
+                onPress={() =>
+                  router.push(`/kaggle-job?jobId=${encodeURIComponent(activeChatJob.jobId)}`)
+                }
+              >
+                <ActivityIndicator size="small" color={colors.primary} />
+                <View className="flex-1">
+                  <Text className="font-semibold text-foreground">
+                    {activeChatProgress?.note ??
+                      (activeChatJob.status === "queued" ? "Going to start…" : "One moment…")}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Stop Server"
+                disabled={stoppingServer}
+                className="mt-3 min-h-[38px] flex-row items-center justify-center gap-1.5 rounded-control bg-destructive/10 px-3 active:opacity-70 disabled:opacity-50"
+                onPress={() => void stopServer()}
+              >
+                <SymbolView
+                  {...symbolProps("pause.fill", { android: "pause" })}
+                  size={13}
+                  tintColor={colors.destructive}
+                />
+                <Text className="text-[13px] font-semibold text-destructive">
+                  {stoppingServer ? "Stopping…" : "Stop Server"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : kaggle.account && defaultChatPreset ? (
+            <>
+              <Button
+                className="min-h-[50px]"
+                disabled={startingServer || !signedIn}
+                onPress={() => void startChatServer()}
+              >
+                {startingServer ? "Going to start…" : "Start Server"}
+              </Button>
+              {!signedIn ? (
+                <Text className="text-center text-[13px] text-muted-foreground">
+                  Sign in to CloudFree-Compute to start the server.
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Button className="min-h-[50px]" onPress={() => router.push("/kaggle")}>
+              Connect Kaggle API
+            </Button>
+          )}
+          {serverError ? (
+            <Text accessibilityRole="alert" className="text-center text-[13px] text-destructive">
+              {serverError}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-[36px] items-center justify-center"
+            onPress={() => router.push("/provider")}
+          >
+            <Text className="text-[13px] text-muted-foreground">
+              Or connect an OpenAI-compatible API
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       {state.provider && kaggle.account ? (
         <View className="mt-5 w-full max-w-[360px] gap-2">
           {PROMPT_IDEAS.map((idea) => (
@@ -314,6 +605,38 @@ export default function ChatScreen() {
             onPress: createConversation,
           }}
         />
+
+        {state.provider || activeChatJob ? (
+          <View className="flex-row items-center justify-between border-b border-border/60 bg-background px-4 py-1.5">
+            <View className="flex-row items-center gap-2">
+              <View
+                className={`h-2 w-2 rounded-full ${state.provider ? "bg-emerald-500" : "bg-amber-500"}`}
+              />
+              <Text className="text-[12px] font-medium text-muted-foreground">
+                {state.provider
+                  ? "Live server"
+                  : activeChatProgress?.note ??
+                    (activeChatJob?.status === "queued" ? "Going to start…" : "Starting…")}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Stop Server"
+              disabled={stoppingServer}
+              className="flex-row items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 active:opacity-70 disabled:opacity-50"
+              onPress={() => void stopServer()}
+            >
+              <SymbolView
+                {...symbolProps("pause.fill", { android: "pause" })}
+                size={11}
+                tintColor={colors.destructive}
+              />
+              <Text className="text-[12px] font-semibold text-destructive">
+                {stoppingServer ? "Stopping…" : "Stop Server"}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {storageIssue ? (
           <Text accessibilityRole="alert" className="px-5 pb-2 text-sm text-destructive">
@@ -356,6 +679,8 @@ export default function ChatScreen() {
             sending={sending}
             canSend={canSend}
             onSend={send}
+            onStop={stopGenerating}
+            onToggleThinking={() => setComposerSettings({ thinking: !composer.thinking })}
             onOpenModelPicker={() => setModelPicker(true)}
             onOpenModePicker={() => setModePicker(true)}
             onConnectProvider={() => router.push("/provider")}
@@ -510,6 +835,33 @@ function EventCard({ event }: { event: ChatEvent }) {
   );
 }
 
+function StreamingCursor({ color }: { color: string }) {
+  const opacity = useRef(new Animated.Value(0.3)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 1, duration: 480, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.25, duration: 480, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.View
+      accessibilityLabel="Streaming"
+      style={{
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: color,
+        opacity,
+        marginTop: 4,
+      }}
+    />
+  );
+}
+
 function MessageRow({
   message,
   onRetry,
@@ -521,6 +873,17 @@ function MessageRow({
 }) {
   const user = message.role === "user";
   const colors = useThemeColors();
+  const [copied, setCopied] = useState(false);
+
+  const onCopy = () => {
+    if (!message.content) return;
+    void copyPlainText(message.content).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    });
+  };
+
   return (
     <View className={`mb-4 w-full ${user ? "items-end" : "items-start"}`}>
       <View
@@ -534,21 +897,54 @@ function MessageRow({
           </View>
         ) : null}
         {message.content ? (
-          <Text
-            selectable
-            className={
-              user
-                ? "text-[16px] leading-6 text-primary-foreground"
-                : "text-[16px] leading-6 text-foreground"
-            }
-          >
-            {message.content}
-          </Text>
+          user ? (
+            <Text selectable className="text-[16px] leading-6 text-primary-foreground">
+              {message.content}
+            </Text>
+          ) : (
+            <MarkdownMessage content={message.content} />
+          )
         ) : null}
         {!user && message.status === "streaming" ? (
-          <Text accessibilityLiveRegion="polite" className="text-[14px] text-muted-foreground">
-            {message.content ? "Generating response…" : "Waiting for response…"}
-          </Text>
+          <StreamingCursor color={colors.primary} />
+        ) : null}
+        {!user && message.status === "complete" && message.content ? (
+          <View className="mt-1.5 flex-row items-center gap-1">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copied ? "Copied" : "Copy reply"}
+              className="min-h-[30px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
+              onPress={onCopy}
+            >
+              <SymbolView
+                {...symbolProps(copied ? "checkmark" : "doc.on.doc", {
+                  android: copied ? "check" : "content_copy",
+                })}
+                size={13}
+                tintColor={copied ? colors.primary : colors.mutedForeground}
+              />
+              <Text
+                className={`text-[12px] ${copied ? "text-primary" : "text-muted-foreground"}`}
+              >
+                {copied ? "Copied" : "Copy"}
+              </Text>
+            </Pressable>
+            {retryEnabled ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Regenerate reply"
+                className="min-h-[30px] flex-row items-center gap-1 rounded px-1.5 active:bg-secondary"
+                onPress={onRetry}
+              >
+                <SymbolView
+                  {...symbolProps("arrow.clockwise", { android: "refresh" })}
+                  size={13}
+                  tintColor={colors.mutedForeground}
+                />
+                <Text className="text-[12px] text-muted-foreground">Regenerate</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
         {!user && message.status === "failed" ? (
           <View className="mt-2 flex-row flex-wrap items-center gap-2">
