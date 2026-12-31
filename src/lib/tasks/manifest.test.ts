@@ -94,4 +94,26 @@ describe("handing the manifest to the notebook", () => {
     expect(code).toContain("export_to_video");
     expect(code).toContain("cloudfree.mp4");
   });
+
+  it("generates a chat llama-server notebook for Qwen4 UD-IQ3_XXS with no HF token", async () => {
+    const { chatParams } = await import("../../../expo/lib/tasks/manifest");
+    const manifest = buildManifest({
+      task: "chat",
+      preset: "qwen4-35b-a3b-iq3",
+      repository: "unsloth/Qwen4-35B-A3B-GGUF",
+      prompt: "",
+      params: chatParams("UD-IQ3_XXS", 4096, "cfk_testtoken"),
+    })!;
+    expect(manifest).not.toBeNull();
+    expect(manifest.outputName).toBe("cloudfree-chat.log");
+    expect(isTaskManifest(manifest)).toBe(true);
+    const code = presetNotebook(manifest);
+    expect(code).toContain("llama-server");
+    expect(code).toContain("per_layer_token_embd=CPU");
+    expect(code).toContain("cloudflared");
+    expect(code).toContain("snapshot_download");
+    expect(code).toContain("EMPTYFACE_STAGE");
+    // The session bearer key travels inside the base64 manifest, never as a plaintext print.
+    expect(code).not.toContain("cfk_testtoken");
+  });
 });

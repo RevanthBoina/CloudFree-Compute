@@ -1,7 +1,7 @@
 // The one place model names live. v1 lists only the presets a run can actually be started from; anything the
 // reference image shows beyond these is left out rather than advertised and then refused.
 
-export type ModelTaskType = "image" | "video";
+export type ModelTaskType = "image" | "video" | "chat";
 
 export type ModelStatus =
   /* Never produced a verified run from this app yet: the UI says so instead of implying it is proven. */
@@ -17,6 +17,8 @@ export interface ModelPreset {
   accelerator: "gpu" | "tpu";
   /** The public repository the notebook loads the weights from. */
   repository: string;
+  /** Optional quantization folder inside the repository (used by GGUF chat presets). */
+  quant?: string;
   license: string;
   status: ModelStatus;
 }
@@ -40,6 +42,16 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     license: "Apache-2.0",
     status: "experimental",
   },
+  {
+    id: "qwen4-35b-a3b-iq3",
+    label: "Qwen4 35B-A3B (IQ3)",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "unsloth/Qwen4-35B-A3B-GGUF",
+    quant: "UD-IQ3_XXS",
+    license: "Apache-2.0",
+    status: "experimental",
+  },
 ] as const;
 
 export function findModel(id: string | null | undefined): ModelPreset | null {
@@ -54,6 +66,7 @@ export function modelsForTask(taskType: ModelTaskType): ModelPreset[] {
 
 /** What a row says under the name: the task and the accelerator it needs. */
 export function describeModel(preset: ModelPreset): string {
-  const task = preset.taskType === "image" ? "Image" : "Video";
+  const task =
+    preset.taskType === "image" ? "Image" : preset.taskType === "video" ? "Video" : "Chat";
   return `${task} · ${preset.accelerator.toUpperCase()} · ${preset.license}`;
 }

@@ -32,7 +32,6 @@ export default function KaggleScreen() {
   const { ready, state, setKaggleAccount, signedIn } = useEmptyFaceState();
   const account = state.kaggle.account;
 
-  const [username, setUsername] = useState("");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,9 +56,6 @@ export default function KaggleScreen() {
 
   const onTokenChange = useCallback((text: string) => {
     setToken(text);
-    // Pasting kaggle.json fills the username too, so the account name never has to be typed by hand.
-    const parsed = parsePastedKaggleToken(text);
-    if (parsed?.username) setUsername(parsed.username);
   }, []);
 
   const connect = async () => {
@@ -67,24 +63,23 @@ export default function KaggleScreen() {
     setError(null);
     const pasted = parsePastedKaggleToken(token);
     const key = (pasted?.key ?? token).trim();
-    const name = (pasted?.username ?? username).trim();
-    if (!name) {
-      setError("Enter the Kaggle username from kaggle.json.");
+    const name = pasted?.username?.trim() || undefined;
+    if (key.length < 8) {
+      setError("Paste your Kaggle API token (KGAT_...), or the full kaggle.json file.");
       return;
     }
-    if (key.length < 8) {
-      setError("Paste the API key from kaggle.json, or the whole file.");
+    if (!key.startsWith("KGAT_") && !name) {
+      setError("Use a KGAT_ access token, or paste the full kaggle.json file including your username.");
       return;
     }
 
     setBusy(true);
     try {
       // Kaggle answers this call itself, so nothing is stored until the key is proven to work.
-      const verified = await connectKaggle({ username: name, key });
+      const verified = await connectKaggle({ ...(name ? { username: name } : {}), key });
       await saveKaggleCredential({ username: verified.username, key });
       setKaggleAccount({ username: verified.username, connectedAt: Date.now() });
       setToken("");
-      setUsername("");
       setKeyOnDevice(true);
       toast.show({ message: `Connected as ${verified.username}`, symbol: "checkmark.circle" });
     } catch (issue) {
@@ -180,8 +175,6 @@ export default function KaggleScreen() {
                       variant="tinted"
                       className="mt-3"
                       onPress={() => {
-                        // The account name is already known, so only the key has to be pasted again.
-                        setUsername(account.username);
                         setKaggleAccount(null);
                       }}
                       disabled={busy}
@@ -327,10 +320,10 @@ export default function KaggleScreen() {
 
               <View className="mt-5 rounded-card bg-card p-4">
                 <Step number={1} text="Open Kaggle settings and choose API." />
-                <Step number={2} text="Tap Create New Token. Kaggle downloads kaggle.json." />
+                <Step number={2} text="Create a KGAT_ access token (or download kaggle.json)." />
                 <Step
                   number={3}
-                  text="Paste the file's contents, or its username and key, below."
+                  text="Paste the token (or the full kaggle.json file) below — no username needed."
                 />
                 <Pressable
                   accessibilityRole="button"
@@ -346,23 +339,12 @@ export default function KaggleScreen() {
                 </Pressable>
               </View>
 
-              <Text className="mb-2 mt-6 text-[15px] font-medium">Kaggle username</Text>
+              <Text className="mb-2 mt-6 text-[15px] font-medium">API token</Text>
               <Input
-                accessibilityLabel="Kaggle username"
-                value={username}
-                onChangeText={setUsername}
-                placeholder="Username from kaggle.json"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-              />
-
-              <Text className="mb-2 mt-5 text-[15px] font-medium">API key</Text>
-              <Input
-                accessibilityLabel="Kaggle API key"
+                accessibilityLabel="Kaggle API token"
                 value={token}
                 onChangeText={onTokenChange}
-                placeholder="Paste kaggle.json or the key"
+                placeholder="Paste KGAT_... token or kaggle.json"
                 autoCapitalize="none"
                 autoCorrect={false}
                 secureTextEntry

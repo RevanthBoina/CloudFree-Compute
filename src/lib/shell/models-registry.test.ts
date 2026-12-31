@@ -9,7 +9,11 @@ import {
 
 describe("the model registry", () => {
   it("lists only the presets this build can run", () => {
-    expect(MODEL_PRESETS.map((preset) => preset.id)).toEqual(["flux.1-schnell", "wan2.1-t2v-1.3b"]);
+    expect(MODEL_PRESETS.map((preset) => preset.id)).toEqual([
+      "flux.1-schnell",
+      "wan2.1-t2v-1.3b",
+      "qwen4-35b-a3b-iq3",
+    ]);
   });
 
   it("gives every preset one accelerator, never both", () => {
@@ -26,6 +30,7 @@ describe("the model registry", () => {
 
   it("finds a preset by id, and nothing for an unknown one", () => {
     expect(findModel("flux.1-schnell")?.label).toBe("FLUX.1 schnell");
+    expect(findModel("qwen4-35b-a3b-iq3")?.quant).toBe("UD-IQ3_XXS");
     expect(findModel("flux.1-dev")).toBeNull();
     expect(findModel(null)).toBeNull();
   });
@@ -33,9 +38,11 @@ describe("the model registry", () => {
   it("filters by task", () => {
     expect(modelsForTask("image").map((preset) => preset.id)).toEqual(["flux.1-schnell"]);
     expect(modelsForTask("video").map((preset) => preset.id)).toEqual(["wan2.1-t2v-1.3b"]);
+    expect(modelsForTask("chat").map((preset) => preset.id)).toEqual(["qwen4-35b-a3b-iq3"]);
   });
 
   it("describes a preset with its task, accelerator and licence", () => {
     expect(describeModel(MODEL_PRESETS[0]!)).toBe("Image · GPU · Apache-2.0");
+    expect(describeModel(MODEL_PRESETS[2]!)).toBe("Chat · GPU · Apache-2.0");
   });
 });

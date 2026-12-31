@@ -33,9 +33,21 @@ export default function ModelsScreen() {
         {MODEL_PRESETS.map((preset) => (
           <View key={preset.id} className="flex-row items-start gap-3 px-4 py-3">
             <SymbolView
-              {...symbolProps(preset.taskType === "image" ? "photo" : "film", {
-                android: preset.taskType === "image" ? "image" : "movie",
-              })}
+              {...symbolProps(
+                preset.taskType === "image"
+                  ? "photo"
+                  : preset.taskType === "video"
+                    ? "film"
+                    : "bubble.left.and.bubble.right",
+                {
+                  android:
+                    preset.taskType === "image"
+                      ? "image"
+                      : preset.taskType === "video"
+                        ? "movie"
+                        : "chat",
+                },
+              )}
               size={22}
               tintColor={colors.primary}
             />

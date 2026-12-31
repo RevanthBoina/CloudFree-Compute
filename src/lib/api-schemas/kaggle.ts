@@ -17,13 +17,14 @@ export const KAGGLE_JOB_STATUSES = [
 
 export const KaggleJobStatus = z.enum(KAGGLE_JOB_STATUSES);
 
-/** A Kaggle username and the API key from that account's kaggle.json, or a `KGAT_` access token. */
+/** A `KGAT_` access token (username resolved by Kaggle) or a username and API key from kaggle.json. */
 export const KaggleCredential = z.object({
   username: z
     .string()
     .min(1)
     .max(64)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Use the Kaggle username from kaggle.json"),
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Use the Kaggle username from kaggle.json")
+    .optional(),
   key: z.string().min(8).max(512),
 });
 

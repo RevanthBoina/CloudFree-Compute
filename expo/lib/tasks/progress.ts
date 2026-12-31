@@ -49,6 +49,8 @@ export function latestProgress(
 ): TaskProgress | null {
   if (!log) return null;
   let latest: TaskProgress | null = null;
+  let lastEndpoint: string | undefined;
+  let lastModel: string | undefined;
   for (const rawLine of log.split("\n")) {
     const line = rawLine.trim();
     const start = line.indexOf(STAGE_PREFIX);
@@ -56,8 +58,21 @@ export function latestProgress(
     // A truncated tail is normal: the next poll brings the whole line, and an unreadable one is skipped.
     const parsed = jsonObjectIn(line.slice(start + STAGE_PREFIX.length));
     if (!parsed || typeof parsed !== "object") continue;
-    const value = parsed as { stage?: unknown; percent?: unknown; note?: unknown };
+    const value = parsed as {
+      stage?: unknown;
+      percent?: unknown;
+      note?: unknown;
+      endpoint?: unknown;
+      model?: unknown;
+    };
     if (!isTaskStage(value.stage)) continue;
+    const rawEndpoint = typeof value.endpoint === "string" ? value.endpoint.trim() : "";
+    if (rawEndpoint.startsWith("https://")) {
+      lastEndpoint = rawEndpoint.replace(/\/+$/, "").slice(0, 300);
+    }
+    if (typeof value.model === "string" && value.model.trim().length > 0) {
+      lastModel = value.model.trim().slice(0, 120);
+    }
     latest = {
       stage: value.stage as TaskStage,
       percent: percentOf(value.percent),
@@ -65,8 +80,19 @@ export function latestProgress(
         typeof value.note === "string" && value.note.trim().length > 0
           ? value.note.trim().slice(0, MAX_NOTE_LENGTH)
           : null,
+      ...(lastEndpoint ? { endpoint: lastEndpoint } : {}),
+      ...(lastModel ? { model: lastModel } : {}),
       at,
     };
   }
   return latest;
+}
+
+/** Extracts the HTTPS OpenAI-compatible base URL emitted by a live chat server notebook, if any. */
+export function latestEndpoint(
+  log: string | null | undefined,
+): { endpoint: string; model: string | null } | null {
+  const progress = latestProgress(log);
+  if (!progress?.endpoint) return null;
+  return { endpoint: progress.endpoint, model: progress.model ?? null };
 }

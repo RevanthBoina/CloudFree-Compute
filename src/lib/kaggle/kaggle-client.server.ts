@@ -25,7 +25,7 @@ const MAX_OUTPUT_PAGES = 5;
 const USER_AGENT = "CloudFree-Compute/1.0 (Kaggle notebook client)";
 
 export interface KaggleCredentials {
-  username: string;
+  username?: string | undefined;
   key: string;
 }
 
@@ -88,7 +88,16 @@ function basicAuth(username: string, key: string): string {
 /** Kaggle's newer access tokens are bearer tokens; everything from kaggle.json is a basic-auth pair. */
 function authorizationHeader(credentials: KaggleCredentials): string {
   const key = credentials.key.trim();
-  return key.startsWith("KGAT_") ? `Bearer ${key}` : basicAuth(credentials.username.trim(), key);
+  if (key.startsWith("KGAT_")) return `Bearer ${key}`;
+  const username = credentials.username?.trim() ?? "";
+  if (!username) {
+    throw new KaggleFailure(
+      "credentials",
+      400,
+      "Use a KGAT_ access token, or paste the full kaggle.json file including your username.",
+    );
+  }
+  return basicAuth(username, key);
 }
 
 interface KaggleRequest {
@@ -364,8 +373,88 @@ function envelopeFailure(
 export async function verifyKaggleCredentials(
   credentials: KaggleCredentials,
 ): Promise<{ username: string; hasNotebooks: boolean }> {
-  const username = credentials.username.trim();
+  const key = credentials.key.trim();
+  const suppliedUsername = credentials.username?.trim() ?? "";
+  const isBearer = key.startsWith("KGAT_");
   const action = "checking this API key";
+
+  // For KGAT_ bearer tokens (or when no username was supplied), resolve the canonical username directly
+  // from Kaggle's `/v1/hello` endpoint, which works even on accounts with zero notebooks.
+  if (isBearer || !suppliedUsername) {
+    // Reject missing username for non-KGAT_ keys immediately before hitting the network.
+    authorizationHeader(credentials);
+    let resolvedUsername = suppliedUsername;
+    try {
+      const hello = asRecord(await requestJson(credentials, { method: "GET", path: "/v1/hello", action }));
+      const name = typeof hello?.["userName"] === "string" ? hello["userName"].trim() : "";
+      if (name) resolvedUsername = name;
+      else if (hello && isKaggleErrorEnvelope(hello)) throw envelopeFailure(hello, credentials);
+    } catch (error) {
+      if (error instanceof KaggleFailure && error.kind === "missingEndpoint") {
+        // Fall through to profile notebook listing below.
+      } else {
+        throw error;
+      }
+    }
+
+    const restProfile: KaggleRequest = {
+      method: "GET",
+      path: "/v1/kernels/list?group=profile&page_size=1&page=1",
+      action,
+    };
+    const rpcProfile: KaggleRequest = {
+      method: "POST",
+      path: "/v1/kernels.KernelsApiService/ListKernels",
+      body: { pageSize: 1, group: "PROFILE" },
+      action,
+    };
+
+    let hasNotebooks = false;
+    let unreadable = false;
+    for (const request of [restProfile, rpcProfile]) {
+      let body: unknown;
+      try {
+        body = await requestJson(credentials, request);
+      } catch (error) {
+        if (error instanceof KaggleFailure && error.kind === "missingEndpoint") continue;
+        // If /v1/hello already proved the token valid and gave us the username, return it gracefully.
+        if (resolvedUsername && error instanceof KaggleFailure && error.kind !== "credentials") {
+          return { username: resolvedUsername, hasNotebooks: false };
+        }
+        throw error;
+      }
+      const listed = listedNotebooks(body);
+      if (listed !== null) {
+        hasNotebooks = listed > 0;
+        const canonical = refsIn(body)?.[0]?.split("/")[0];
+        if (!resolvedUsername && canonical) resolvedUsername = canonical;
+        if (resolvedUsername) return { username: resolvedUsername, hasNotebooks };
+        throw new KaggleFailure(
+          "unavailable",
+          502,
+          "Kaggle verified your token, but did not return your username. Try pasting kaggle.json or creating a new token.",
+        );
+      }
+      const record = asRecord(body);
+      if (record && isKaggleErrorEnvelope(record)) throw envelopeFailure(record, credentials);
+      unreadable = true;
+    }
+    if (resolvedUsername) return { username: resolvedUsername, hasNotebooks };
+    if (unreadable) {
+      throw new KaggleFailure(
+        "unavailable",
+        502,
+        "Kaggle answered the key check with a page CloudFree-Compute could not read. Try again, then create a new token in Kaggle settings if it keeps happening.",
+      );
+    }
+    throw new KaggleFailure(
+      "missingEndpoint",
+      405,
+      "Kaggle does not serve checking this API key here.",
+    );
+  }
+
+  const username = suppliedUsername;
   const rest: KaggleRequest = {
     method: "GET",
     path: `/v1/kernels/list?user=${encodeURIComponent(username)}&page_size=1&page=1`,

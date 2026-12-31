@@ -9,6 +9,12 @@ export interface KaggleCredential {
   key: string;
 }
 
+/** What the connect call needs: a `KGAT_` token alone, or a `kaggle.json` username + key pair. */
+export interface KaggleConnectInput {
+  username?: string;
+  key: string;
+}
+
 // Old name kept on purpose: a renamed key would hide a key already saved on the device.
 const store = createSecureCredentialStore("emptyface.kaggle-credential");
 
@@ -93,4 +99,41 @@ export function parsePastedKaggleToken(raw: string): PastedKaggleToken | null {
   if (pair) return { username: pair[1] ?? null, key: pair[2] ?? "" };
   // A bare key: the username field supplies the account name.
   return /^[A-Za-z0-9._-]{8,512}$/.test(text) ? { username: null, key: text } : null;
+}
+
+const chatKeyStore = createSecureCredentialStore("emptyface.kaggle-chat-keys");
+
+async function readChatKeyMap(): Promise<Record<string, string>> {
+  try {
+    const raw = await chatKeyStore.read();
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveChatSessionKey(jobId: string, apiKey: string): Promise<void> {
+  if (!jobId || !apiKey) return;
+  try {
+    const map = await readChatKeyMap();
+    map[jobId] = apiKey;
+    const keys = Object.keys(map);
+    if (keys.length > 20) {
+      for (const old of keys.slice(0, keys.length - 20)) delete map[old];
+    }
+    await chatKeyStore.save(JSON.stringify(map));
+  } catch {
+    // Web preview keeps keys in memory; best-effort only.
+  }
+}
+
+export async function readChatSessionKey(jobId: string): Promise<string | null> {
+  if (!jobId) return null;
+  const map = await readChatKeyMap();
+  const value = map[jobId];
+  return typeof value === "string" && value.length > 0 ? value : null;
 }

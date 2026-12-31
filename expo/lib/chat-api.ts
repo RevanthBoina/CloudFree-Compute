@@ -24,6 +24,10 @@ interface CompletionRequest {
   messages: ChatRequestMessage[];
   /** Functions the app can run for the model; omitted when the provider cannot take them. */
   tools?: ToolSpec[];
+  /** Enables or disables reasoning tokens on models supporting chat_template_kwargs. */
+  thinking?: boolean;
+  /** Optional caller abort signal for Stop generating. */
+  signal?: AbortSignal;
 }
 
 function requestBody(options: CompletionRequest, withTools: boolean): Record<string, unknown> {
@@ -32,6 +36,9 @@ function requestBody(options: CompletionRequest, withTools: boolean): Record<str
     messages: options.messages,
     stream: true,
     store: false,
+    ...(options.thinking !== undefined
+      ? { chat_template_kwargs: { enable_thinking: options.thinking } }
+      : {}),
     ...(withTools && options.tools && options.tools.length > 0
       ? { tools: options.tools, tool_choice: "auto" }
       : {}),
@@ -41,6 +48,11 @@ function requestBody(options: CompletionRequest, withTools: boolean): Record<str
 async function post(options: CompletionRequest, withTools: boolean) {
   const baseUrl = normalizeBaseUrl(options.baseUrl);
   const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", onAbort, { once: true });
+  }
   const timeout = setTimeout(() => controller.abort(), REPLY_TIMEOUT_MS);
   try {
     let response: Awaited<ReturnType<typeof expoFetch>>;
@@ -58,6 +70,11 @@ async function post(options: CompletionRequest, withTools: boolean) {
         signal: controller.signal,
       });
     } catch {
+      if (options.signal?.aborted) {
+        const stopped = new Error("Generation stopped");
+        stopped.name = "AbortError";
+        throw stopped;
+      }
       throw new ChatConnectionError(
         "Could not reach that service. Check the address and network connection.",
       );
@@ -65,6 +82,7 @@ async function post(options: CompletionRequest, withTools: boolean) {
     return { response, controller, timeout };
   } catch (error) {
     clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", onAbort);
     throw error;
   }
 }
@@ -156,6 +174,11 @@ export async function* streamCompletion(
       try {
         result = await reader.read();
       } catch {
+        if (options.signal?.aborted) {
+          const stopped = new Error("Generation stopped");
+          stopped.name = "AbortError";
+          throw stopped;
+        }
         if (controller.signal.aborted)
           throw new ChatConnectionError("The provider took too long to respond. Try again.");
         throw new ChatConnectionError("The reply stream ended unexpectedly. Try again.");

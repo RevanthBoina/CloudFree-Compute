@@ -63,10 +63,16 @@ export interface ConnectedAccount {
   hasNotebooks: boolean;
 }
 
-/** Validates the pasted key with Kaggle and reports the account it opens. */
-export async function connectKaggle(credential: KaggleCredential): Promise<ConnectedAccount> {
+export async function connectKaggle(credential: {
+  username?: string;
+  key: string;
+}): Promise<ConnectedAccount> {
+  const username = credential.username?.trim();
   const answer = await connectKaggleAccount({
-    credential: { username: credential.username.trim(), key: credential.key.trim() },
+    credential: {
+      ...(username ? { username } : {}),
+      key: credential.key.trim(),
+    },
   });
   return { username: answer.username, hasNotebooks: answer.hasNotebooks };
 }

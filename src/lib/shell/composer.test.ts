@@ -23,7 +23,7 @@ describe("composer settings", () => {
         modelId: " gpt-4o ",
         presetId: " flux.1-schnell ",
       }),
-    ).toEqual({ mode: "image", modelId: "gpt-4o", presetId: "flux.1-schnell" });
+    ).toEqual({ mode: "image", modelId: "gpt-4o", presetId: "flux.1-schnell", thinking: false });
     expect(sanitizeComposerSettings({ mode: "telepathy", modelId: "  " })).toEqual(
       DEFAULT_COMPOSER,
     );

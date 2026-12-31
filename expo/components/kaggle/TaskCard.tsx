@@ -40,9 +40,21 @@ export function TaskCard({ job }: { job: KaggleJob }) {
     <View className="mt-4 rounded-card bg-card p-4">
       <View className="flex-row items-center gap-2">
         <SymbolView
-          {...symbolProps(job.task.kind === "image" ? "photo" : "film", {
-            android: job.task.kind === "image" ? "image" : "movie",
-          })}
+          {...symbolProps(
+            job.task.kind === "image"
+              ? "photo"
+              : job.task.kind === "video"
+                ? "film"
+                : "bubble.left.and.bubble.right",
+            {
+              android:
+                job.task.kind === "image"
+                  ? "image"
+                  : job.task.kind === "video"
+                    ? "movie"
+                    : "chat",
+            },
+          )}
           size={18}
           tintColor={colors.primary}
         />

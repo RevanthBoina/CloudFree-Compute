@@ -20,9 +20,15 @@ import {
   fetchKaggleStatus,
   stopKaggleRun,
 } from "@/lib/kaggle-api";
-import { readKaggleCredential, type KaggleCredential } from "@/lib/kaggle-credential";
+import {
+  readChatSessionKey,
+  readKaggleCredential,
+  type KaggleCredential,
+} from "@/lib/kaggle-credential";
 import { ArtifactSaveError, openArtifact, saveArtifactFile } from "@/lib/kaggle-files";
 import { isActiveStatus, makeArtifactId, relativeTime, statusLabel } from "@/lib/kaggle";
+import { saveProviderKey } from "@/lib/secure-provider-key";
+import { latestEndpoint } from "@/lib/tasks/progress";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -35,8 +41,15 @@ export default function KaggleJobScreen() {
   const toast = useToast();
   const params = useLocalSearchParams<{ jobId?: string }>();
   const jobId = typeof params.jobId === "string" ? params.jobId : "";
-  const { ready, state, signedIn, applyKaggleStatus, updateKaggleJob, addKaggleArtifacts } =
-    useEmptyFaceState();
+  const {
+    ready,
+    state,
+    signedIn,
+    applyKaggleStatus,
+    updateKaggleJob,
+    addKaggleArtifacts,
+    setProvider,
+  } = useEmptyFaceState();
   const job = state.kaggle.jobs.find((item) => item.jobId === jobId) ?? null;
 
   const [busy, setBusy] = useState<
@@ -403,6 +416,41 @@ export default function KaggleJobScreen() {
           >
             {job.status === "error" ? "Edit and run again" : "Run a new version"}
           </Button>
+        ) : null}
+
+        {job.task?.kind === "chat" && latestEndpoint(job.log) ? (
+          <View className="mt-4 rounded-card bg-primary/10 p-4">
+            <Text className="font-semibold text-foreground">Chat server is ready</Text>
+            <Text className="mt-1 font-mono text-[12px] text-muted-foreground" numberOfLines={2}>
+              {latestEndpoint(job.log)?.endpoint}
+            </Text>
+            <Button
+              className="mt-3 min-h-[48px]"
+              onPress={() => {
+                const live = latestEndpoint(job.log);
+                if (!live) return;
+                void (async () => {
+                  try {
+                    const sessionKey = (await readChatSessionKey(job.jobId)) ?? "kaggle-local";
+                    await saveProviderKey(sessionKey);
+                    setProvider({
+                      baseUrl: live.endpoint,
+                      modelId: live.model ?? job.task?.preset ?? "qwen4-35b-a3b-iq3",
+                    });
+                    toast.show({
+                      message: "Connected chat to Kaggle Qwen4",
+                      symbol: "checkmark.circle",
+                    });
+                    router.push("/");
+                  } catch {
+                    setError("Could not save the chat connection on this device.");
+                  }
+                })();
+              }}
+            >
+              Connect & open Chat
+            </Button>
+          </View>
         ) : null}
 
         <SavedResult jobId={job.jobId} />

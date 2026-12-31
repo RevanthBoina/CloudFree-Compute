@@ -2,7 +2,7 @@
 // its own stage lines; this module turns both into one small vocabulary the UI and the agent share.
 import type { KaggleJobStatus } from "../kaggle";
 
-export type TaskKind = "image" | "video";
+export type TaskKind = "image" | "video" | "chat";
 
 export type TaskStage = "preparing" | "running" | "finishing" | "ready" | "stopped" | "failed";
 
@@ -24,6 +24,10 @@ export interface TaskProgress {
   /** 0–100 when the notebook measured it; null when it only knows the stage. */
   percent: number | null;
   note: string | null;
+  /** HTTPS OpenAI-compatible base URL emitted by a live chat server notebook. */
+  endpoint?: string | null;
+  /** Model ID reported by a live chat server notebook. */
+  model?: string | null;
   at: number;
 }
 
@@ -36,7 +40,7 @@ export interface TaskRef {
 }
 
 export function isTaskKind(value: unknown): value is TaskKind {
-  return value === "image" || value === "video";
+  return value === "image" || value === "video" || value === "chat";
 }
 
 export function isTaskStage(value: unknown): value is TaskStage {
