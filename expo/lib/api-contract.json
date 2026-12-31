@@ -977,7 +977,7 @@
     "src/lib/api-schemas/kaggle.ts": "sha256:eca97fbbe3879d6696146fc17477faaa63635736d673bedcde3137b568978aa4",
     "src/lib/kaggle/kaggle-client.server.ts": "sha256:38a4457b69d6d3459bccac7d8eb54cf4dc0974d704103dd17ed42b14a5e01f09",
     "src/lib/kaggle/kaggle-contract.ts": "sha256:c3403a699787180074e842c1949a7eef23aa93858c860574b4b87091974255f8",
-    "src/lib/kaggle/kaggle-jobs.server.ts": "sha256:5bb64b1200c4a4c292dbba79ead0d7c8a90c3c66b029760b803e7cd9a911064e",
+    "src/lib/kaggle/kaggle-jobs.server.ts": "sha256:013d2b668788185fbeb44f88732b6b20316dbbe8cfc3cec5f45465e9aada5c27",
     "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
     "src/routes/api/public/account.ts": "sha256:5a68d3575487b118a392d227c2b925a6c5505aea13db5328965faf5168f0fb0c",
     "src/routes/api/public/conversations.$id.ts": "sha256:3aa8c0d6ca7155c0bb409a5a22ab2498d32bb040c92cc10d5bfc1f190bbb99d4",
