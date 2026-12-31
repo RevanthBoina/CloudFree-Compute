@@ -134,7 +134,7 @@ export default function KaggleScreen() {
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+          contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 32 }}
         >
           {account && keyOnDevice !== false ? (
             <View className="px-5">
@@ -191,7 +191,7 @@ export default function KaggleScreen() {
                     output files here.
                   </Text>
                 ) : (
-                  <View className="rounded-card bg-card">
+                  <View className="overflow-hidden rounded-card bg-card">
                     {runs.map((job, index) => (
                       <View key={job.jobId}>
                         {index > 0 ? <View className="mx-4 h-hairline bg-border" /> : null}

@@ -1,17 +1,25 @@
 import { Redirect } from "expo-router";
 import { Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloudFreeMark } from "@/components/CloudFreeMark";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 
 export default function IntroductionScreen() {
+  const insets = useSafeAreaInsets();
   const { ready, state, completeIntroduction } = useEmptyFaceState();
 
   if (ready && state.introductionComplete) return <Redirect href="/(shell)" />;
 
   return (
-    <View className="flex-1 items-center justify-center bg-background px-6">
+    <View
+      className="flex-1 items-center justify-center bg-background px-6"
+      style={{
+        paddingTop: Math.max(insets.top, 16),
+        paddingBottom: Math.max(insets.bottom, 16),
+      }}
+    >
       <View className="w-full max-w-[440px] items-start">
         <View className="flex-row items-center gap-3">
           <CloudFreeMark size={56} />

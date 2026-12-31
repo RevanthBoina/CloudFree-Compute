@@ -221,7 +221,11 @@ export default function KaggleRunScreen() {
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: insets.bottom + 32,
+          }}
         >
           <Pressable
             accessibilityRole="button"
@@ -323,7 +327,7 @@ export default function KaggleRunScreen() {
 
           <Text className="mb-2 mt-5 text-[15px] font-medium">Datasets (optional)</Text>
           {datasets.length > 0 ? (
-            <View className="mb-2 rounded-card bg-card">
+            <View className="mb-2 overflow-hidden rounded-card bg-card">
               {datasets.map((ref, index) => (
                 <View key={ref}>
                   {index > 0 ? <View className="ml-4 h-hairline bg-border" /> : null}
