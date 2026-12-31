@@ -369,7 +369,7 @@ export function CloudFreeSidebar() {
           {/* A shortlist, never a full screen: every row here opens a screen of its own. */}
           <View className="flex-row items-center gap-1 px-3 pb-1 pt-2">
             <View
-              className={`min-h-[44px] flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-3 ${
+              className={`min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden rounded-full bg-secondary px-3 ${
                 searchFocused ? "border-hairline border-primary" : "border-hairline border-transparent"
               }`}
             >
@@ -381,13 +381,21 @@ export function CloudFreeSidebar() {
               <TextInput
                 ref={searchInputRef}
                 accessibilityLabel="Search chats, runs, files and models"
-                className="min-h-[44px] flex-1 text-[15px] text-foreground outline-none"
+                className="min-h-[44px] min-w-0 flex-1 text-[15px] text-foreground outline-none"
                 placeholder="Search for chats"
                 placeholderTextColor={colors.mutedForeground}
                 value={query}
                 onChangeText={setQuery}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
+                onKeyPress={(event) => {
+                  // Escape leaves search here, where the key was pressed; the drawer's own dismiss
+                  // listener then gets the second press and closes it.
+                  if (event.nativeEvent.key === "Escape") {
+                    event.preventDefault();
+                    exitSearch();
+                  }
+                }}
                 autoCorrect={false}
                 autoCapitalize="none"
                 returnKeyType="search"
