@@ -1,5 +1,7 @@
 # CloudFree-Compute
 
+[![CI](https://github.com/RevanthBoina/CloudFree-Compute/actions/workflows/ci.yml/badge.svg)](https://github.com/RevanthBoina/CloudFree-Compute/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A private, local-first AI studio for your phone. Chat with your own model provider, and run image and video
 presets on **your own Kaggle compute** — no shared GPU pool, no key of ours in the middle.
 
