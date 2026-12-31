@@ -8,6 +8,7 @@ import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { ChatConnectionError, normalizeBaseUrl, verifyProvider } from "@/lib/chat-api";
 import { modelsForTask } from "@/lib/models/registry";
+import { goBackOrHome } from "@/lib/navigation";
 import { readProviderKey, removeProviderKey, saveProviderKey, SecureKeyStorageError } from "@/lib/secure-provider-key";
 import { useThemeColors } from "@/lib/theme";
 
@@ -42,7 +43,7 @@ export default function ProviderScreen() {
       await saveProviderKey(apiKey.trim());
       setProvider({ baseUrl: endpoint, modelId: model });
       setApiKey("");
-      router.back();
+      goBackOrHome();
     } catch (issue) {
       if (issue instanceof ChatConnectionError) setError(issue.message);
       else if (issue instanceof SecureKeyStorageError) {
@@ -60,7 +61,7 @@ export default function ProviderScreen() {
     try {
       await removeProviderKey();
       setProvider(null);
-      router.back();
+      goBackOrHome();
     } catch {
       setError("The saved key could not be removed from this device.");
       setConfirmDisconnect(false);
@@ -73,7 +74,7 @@ export default function ProviderScreen() {
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View className="flex-1 bg-background">
         <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" className="min-h-[44px] min-w-[44px] items-center justify-center" onPress={() => router.back()}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" className="min-h-[44px] min-w-[44px] items-center justify-center" onPress={() => goBackOrHome()}>
             <SymbolView name={{ ios: "chevron.left", android: "arrow_back", web: "arrow_back" }} size={22} tintColor={colors.foreground} />
           </Pressable>
           <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">Chat provider</Text>

@@ -27,6 +27,7 @@ import {
 } from "@/lib/kaggle-credential";
 import { ArtifactSaveError, openArtifact, saveArtifactFile } from "@/lib/kaggle-files";
 import { isActiveStatus, makeArtifactId, relativeTime, statusLabel } from "@/lib/kaggle";
+import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { saveProviderKey } from "@/lib/secure-provider-key";
 import { latestEndpoint } from "@/lib/tasks/progress";
 import { symbolProps } from "@/lib/symbols";
@@ -61,7 +62,7 @@ export default function KaggleJobScreen() {
   const [keyMissing, setKeyMissing] = useState(false);
   const missingKey = () => {
     setKeyMissing(true);
-    setError("Your Kaggle API key is no longer on this device.");
+    openKaggleConnect();
   };
 
   const notebookRef = job?.notebookRef ?? "";
@@ -251,7 +252,7 @@ export default function KaggleJobScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to Kaggle compute"
             className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
           >
             <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
           </Pressable>
@@ -294,7 +295,7 @@ export default function KaggleJobScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back to Kaggle compute"
           className="min-h-[44px] min-w-[44px] items-center justify-center"
-          onPress={() => router.back()}
+          onPress={goBackOrHome}
         >
           <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
         </Pressable>

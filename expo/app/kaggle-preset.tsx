@@ -28,6 +28,7 @@ import {
 } from "@/lib/tasks/manifest";
 import { presetNotebook } from "@/lib/tasks/runner";
 import { describeModel, findModel, MODEL_PRESETS } from "@/lib/models/registry";
+import { goBackOrHome, openKaggleConnect, openSignIn } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -87,15 +88,19 @@ export default function KagglePresetScreen() {
   const submit = async () => {
     if (busy || !manifest) return;
     setError(null);
+    if (!signedIn) {
+      openSignIn();
+      return;
+    }
     if (!account) {
-      setError("Connect Kaggle first.");
+      openKaggleConnect();
       return;
     }
     setBusy(true);
     try {
       const credential = await readKaggleCredential();
       if (!credential) {
-        setError("Your Kaggle API key is no longer on this device.");
+        openKaggleConnect();
         return;
       }
       const minutes = preset.taskType === "image" ? 30 : preset.taskType === "video" ? 60 : 120;
@@ -163,7 +168,7 @@ export default function KagglePresetScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back"
             className="min-h-[44px] min-w-[44px] items-center justify-center"
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
           >
             <SymbolView {...symbolProps("chevron.left")} size={22} tintColor={colors.foreground} />
           </Pressable>
@@ -367,9 +372,15 @@ export default function KagglePresetScreen() {
           <Button
             className="mt-6"
             onPress={() => void submit()}
-            disabled={!ready || !account || !manifest || busy}
+            disabled={!ready || busy || (signedIn && Boolean(account) && !manifest)}
           >
-            {busy ? "Starting…" : account ? "Start on Kaggle" : "Connect Kaggle first"}
+            {busy
+              ? "Starting…"
+              : !signedIn
+                ? "Sign in to continue"
+                : account
+                  ? "Start on Kaggle"
+                  : "Connect Kaggle API"}
           </Button>
 
           <Pressable
