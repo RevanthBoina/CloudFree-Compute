@@ -23,7 +23,7 @@ import {
   type KaggleAccelerator,
   type KaggleRunConfig,
 } from "@/lib/kaggle";
-import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
+import { goBackOrHome, openKaggleConnect, openSignIn } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -450,10 +450,20 @@ export default function KaggleRunScreen() {
 
           <Button
             className="mt-5 min-h-[52px]"
-            onPress={submit}
-            disabled={busy || !account || !signedIn || runInProgress !== null}
+            onPress={() => {
+              if (!signedIn) openSignIn();
+              else if (!account) openKaggleConnect();
+              else void submit();
+            }}
+            disabled={busy || (signedIn && Boolean(account) && runInProgress !== null)}
           >
-            {busy ? "Submitting to Kaggle…" : "Submit run"}
+            {busy
+              ? "Submitting to Kaggle…"
+              : !signedIn
+                ? "Sign in to continue"
+                : !account
+                  ? "Connect Kaggle API"
+                  : "Submit run"}
           </Button>
           <Text className="mt-3 text-[13px] leading-5 text-muted-foreground">
             Submitting pushes a new version to your account and queues it. CloudFree-Compute cannot

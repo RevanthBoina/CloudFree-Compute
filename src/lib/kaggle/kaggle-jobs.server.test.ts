@@ -113,6 +113,38 @@ describe("submitting a run", () => {
     expect(calls.filter((call) => call.url.endsWith("/kernels/push"))).toHaveLength(1);
   });
 
+  it("retries once with a unique title when Kaggle rejects a duplicate title", async () => {
+    let pushCount = 0;
+    respond = (url) => {
+      if (!url.endsWith("/kernels/push")) return json({ code: 404, message: "NotFound" }, 404);
+      pushCount += 1;
+      if (pushCount === 1) {
+        return json(
+          {
+            error:
+              'The requested title "Qwen4 35B-A3B (IQ3) chat server" is already in use by a notebook. Please choose another title.',
+          },
+          400,
+        );
+      }
+      return json({ ref: "revanth/my-notebook", versionNumber: 1, url: "" });
+    };
+
+    const { job } = await submitRun({
+      userId: "user-1",
+      credential: CREDENTIAL,
+      idempotencyKey: "attempt-dup-title",
+      spec: spec({ title: "Qwen4 35B-A3B (IQ3) chat server" }),
+    });
+
+    expect(pushCount).toBe(2);
+    expect(job.title).toMatch(/^Qwen4 35B-A3B \(IQ3\) chat server [a-z0-9]+$/);
+    const secondBody = calls.filter((call) => call.url.endsWith("/kernels/push"))[1]?.body as {
+      newTitle?: string;
+    };
+    expect(secondBody.newTitle).toBe(job.title);
+  });
+
   it("tracks the ref Kaggle says it created", async () => {
     // Kaggle may normalise the slug; the run is the notebook it names, not the one that was asked for.
     respond = (url) =>

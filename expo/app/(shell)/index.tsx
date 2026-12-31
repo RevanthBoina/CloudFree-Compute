@@ -38,7 +38,7 @@ import {
 import {
   isActiveStatus,
   makeIdempotencyKey,
-  slugForTitle,
+  uniquePresetRunTarget,
   type KaggleRunConfig,
 } from "@/lib/kaggle";
 import {
@@ -269,11 +269,13 @@ export default function ChatScreen() {
         setServerError("Could not build the chat server manifest.");
         return;
       }
+      const target = uniquePresetRunTarget(
+        kaggle.account.username,
+        `${defaultChatPreset.label} chat server`,
+      );
       const run: KaggleRunConfig = {
-        notebookRef: `${kaggle.account.username}/${slugForTitle(
-          `${defaultChatPreset.id}-${Date.now().toString(36)}`,
-        )}`,
-        title: `${defaultChatPreset.label} chat server`.slice(0, 100),
+        notebookRef: target.notebookRef,
+        title: target.title,
         code: presetNotebook(manifest),
         language: "python",
         kernelType: "script",

@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { describeKaggleFailure, submitKaggleRun } from "@/lib/kaggle-api";
 import { readKaggleCredential, saveChatSessionKey } from "@/lib/kaggle-credential";
-import { makeIdempotencyKey, slugForTitle, type KaggleRunConfig } from "@/lib/kaggle";
+import { makeIdempotencyKey, uniquePresetRunTarget, type KaggleRunConfig } from "@/lib/kaggle";
 import {
   ASPECT_RATIOS,
   buildManifest,
@@ -104,17 +104,14 @@ export default function KagglePresetScreen() {
         return;
       }
       const minutes = preset.taskType === "image" ? 30 : preset.taskType === "video" ? 60 : 120;
+      const baseTitle =
+        preset.taskType === "chat"
+          ? `${preset.label} chat server`
+          : `${preset.label} · ${prompt}`;
+      const target = uniquePresetRunTarget(account.username, baseTitle);
       const run: KaggleRunConfig = {
-        notebookRef: `${account.username}/${slugForTitle(
-          `${preset.id}-${Date.now().toString(36)}`,
-        )}`,
-        title: (
-          preset.taskType === "chat"
-            ? `${preset.label} chat server`
-            : `${preset.label} · ${prompt}`
-        )
-          .trim()
-          .slice(0, 100),
+        notebookRef: target.notebookRef,
+        title: target.title,
         code: presetNotebook(manifest),
         language: "python",
         kernelType: "script",
