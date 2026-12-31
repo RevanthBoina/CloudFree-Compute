@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SymbolView } from "expo-symbols";
 import { SvgXml } from "react-native-svg";
 
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { Text } from "@/components/ui/Text";
 import { lovable, NativeSignInError } from "@/integrations/lovable";
 import { deleteAccount } from "@/lib/api.gen";
@@ -24,7 +24,6 @@ const syncLabels: Record<SyncStatus, string> = {
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
-  const colors = useThemeColors();
   const { signedIn, accountEmail, syncStatus, syncNow } = useEmptyFaceState();
   const params = useLocalSearchParams<{ then?: string }>();
   const wasSignedIn = useRef(signedIn);
@@ -39,12 +38,7 @@ export default function AccountScreen() {
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View className="flex-1 bg-background">
-        <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" className="min-h-[44px] min-w-[44px] items-center justify-center" onPress={() => router.back()}>
-            <SymbolView name={{ ios: "chevron.left", android: "arrow_back", web: "arrow_back" }} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">Account</Text>
-        </View>
+        <SubHeader title="Account" onBack={() => router.back()} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 28 }}>
           {signedIn ? (
             <SignedIn email={accountEmail} syncStatus={syncStatus} onRetry={syncNow} />

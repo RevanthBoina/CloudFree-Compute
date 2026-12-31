@@ -1,9 +1,9 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SymbolView } from "expo-symbols";
 
+import { SubHeader } from "@/components/navigation/SubHeader";
+import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { ChatConnectionError, normalizeBaseUrl, verifyProvider } from "@/lib/chat-api";
@@ -13,9 +13,10 @@ import { readProviderKey, removeProviderKey, saveProviderKey, SecureKeyStorageEr
 import { useThemeColors } from "@/lib/theme";
 
 export default function ProviderScreen() {
-  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const { ready, state, setProvider } = useEmptyFaceState();
+  const chatPreset = modelsForTask("chat")[0];
+  const chatPresetBrand = chatPreset ? (chatPreset.label.split(" ")[0] ?? chatPreset.label) : null;
   const [baseUrl, setBaseUrl] = useState(state.provider?.baseUrl ?? "https://");
   const [modelId, setModelId] = useState(state.provider?.modelId ?? "");
   const [apiKey, setApiKey] = useState("");
@@ -73,12 +74,7 @@ export default function ProviderScreen() {
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View className="flex-1 bg-background">
-        <View style={{ paddingTop: insets.top }} className="flex-row items-center gap-2 px-3 pb-3">
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to settings" className="min-h-[44px] min-w-[44px] items-center justify-center" onPress={() => goBackOrHome()}>
-            <SymbolView name={{ ios: "chevron.left", android: "arrow_back", web: "arrow_back" }} size={22} tintColor={colors.foreground} />
-          </Pressable>
-          <Text accessibilityRole="header" className="flex-1 text-[22px] font-semibold">Chat provider</Text>
-        </View>
+        <SubHeader title="Chat provider" onBack={goBackOrHome} />
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 }}>
           <Text className="mb-2 text-[22px] font-semibold">OpenAI-compatible API</Text>
@@ -145,30 +141,21 @@ export default function ProviderScreen() {
 
           {error ? <Text accessibilityRole="alert" className="mt-4 text-[14px] leading-5 text-destructive">{error}</Text> : null}
 
-          <Pressable
-            accessibilityRole="button"
-            disabled={!ready || busy}
-            className="mt-5 min-h-[52px] items-center justify-center rounded-control bg-primary active:opacity-80 disabled:opacity-50"
-            onPress={verifyAndConnect}
-          >
-            <Text className="font-semibold text-primary-foreground">{busy ? "Checking connection…" : "Verify & connect"}</Text>
-          </Pressable>
+          <Button className="mt-5 min-h-[52px]" disabled={!ready || busy} onPress={verifyAndConnect}>
+            {busy ? "Checking connection…" : "Verify & connect"}
+          </Button>
 
-          {modelsForTask("chat")[0] ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Run ${modelsForTask("chat")[0]!.label} on Kaggle`}
-              className="mt-3 min-h-[48px] items-center justify-center rounded-control bg-primary/15 px-4 active:bg-primary/20"
+          {chatPreset && chatPresetBrand ? (
+            <Button
+              variant="tinted"
+              accessibilityLabel={`Run ${chatPresetBrand} on your Kaggle GPU`}
+              className="mt-3 min-h-[48px]"
               onPress={() =>
-                router.push(
-                  `/kaggle-preset?preset=${encodeURIComponent(modelsForTask("chat")[0]!.id)}`,
-                )
+                router.push(`/kaggle-preset?preset=${encodeURIComponent(chatPreset.id)}`)
               }
             >
-              <Text className="font-semibold text-primary">
-                Or run {modelsForTask("chat")[0]!.label} on your Kaggle GPU
-              </Text>
-            </Pressable>
+              {`Run ${chatPresetBrand} on your Kaggle GPU`}
+            </Button>
           ) : null}
 
           {state.provider ? (
