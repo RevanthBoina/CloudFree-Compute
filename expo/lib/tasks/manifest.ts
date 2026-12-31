@@ -19,8 +19,10 @@ export interface VideoParams {
 }
 
 export interface ChatParams {
-  /** Quantization folder inside the GGUF repo, e.g. `UD-IQ3_XXS`. */
+  /** Quantization folder inside the GGUF repo, e.g. `UD-IQ3_XXS`; empty means GGUF files at the repo root. */
   quant: string;
+  /** Exact GGUF path inside the repo, from a file link; takes precedence over `quant` when set. */
+  file?: string;
   /** Token context window passed to llama-server. */
   contextSize: number;
   /** Optional per-session bearer key enforced by llama-server (never logged). */
@@ -59,17 +61,26 @@ export function videoParams(seconds: unknown, aspect: unknown): VideoParams {
   return { aspect: aspectOf(aspect, "16:9"), seconds: Math.min(5, Math.max(2, parsed)) };
 }
 
-export function chatParams(quant: unknown, contextSize: unknown, apiKey?: string): ChatParams {
-  const q = typeof quant === "string" && quant.trim().length > 0 ? quant.trim() : "UD-IQ3_XXS";
+export function chatParams(
+  quant: unknown,
+  contextSize: unknown,
+  apiKey?: string,
+  file?: string,
+): ChatParams {
+  // Empty quant is meaningful (repo-root GGUFs, for a person's own model); the curated chat
+  // preset always passes its folder explicitly, so nothing that ran before changes.
+  const q = typeof quant === "string" ? quant.trim() : "";
   const ctx =
     typeof contextSize === "number" && Number.isFinite(contextSize)
       ? Math.round(contextSize)
       : 4096;
   const trimmedKey = typeof apiKey === "string" ? apiKey.trim() : "";
+  const trimmedFile = typeof file === "string" ? file.trim() : "";
   return {
     quant: q.slice(0, 40),
     contextSize: Math.min(32768, Math.max(1024, ctx)),
     ...(trimmedKey ? { apiKey: trimmedKey.slice(0, 128) } : {}),
+    ...(trimmedFile ? { file: trimmedFile.slice(0, 200) } : {}),
   };
 }
 
@@ -107,6 +118,7 @@ export function buildManifest(input: {
               (input.params as ChatParams).quant,
               (input.params as ChatParams).contextSize,
               (input.params as ChatParams).apiKey,
+              (input.params as ChatParams).file,
             ),
     outputName: outputNameFor(input.task),
   };
@@ -122,7 +134,11 @@ export function isTaskManifest(value: unknown): value is TaskManifest {
   if (!manifest.params || typeof manifest.params !== "object") return false;
   if (manifest.task === "chat") {
     const params = manifest.params as Partial<ChatParams>;
-    return typeof params.quant === "string" && typeof params.contextSize === "number";
+    return (
+      typeof params.quant === "string" &&
+      typeof params.contextSize === "number" &&
+      (params.file === undefined || typeof params.file === "string")
+    );
   }
   const params = manifest.params as Partial<ImageParams & VideoParams>;
   if (typeof params.aspect !== "string") return false;
