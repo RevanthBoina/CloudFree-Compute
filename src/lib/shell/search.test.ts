@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Conversation } from "../../../expo/lib/conversation";
 import type { KaggleJob, SavedArtifact } from "../../../expo/lib/kaggle";
-import { countFor, hitsIn, searchAll, snippetAround } from "../../../expo/lib/search";
+import {
+  buildSearchIndex,
+  countFor,
+  hitsIn,
+  querySearchIndex,
+  searchAll,
+  snippetAround,
+} from "../../../expo/lib/search";
 
 const conversation = (
   id: string,
@@ -106,5 +113,68 @@ describe("snippets", () => {
     expect(snippet?.includes("\n")).toBe(false);
     expect(snippet?.startsWith("…")).toBe(true);
     expect(snippet?.endsWith("…")).toBe(true);
+  });
+});
+
+describe("the inverted index", () => {
+  const index = buildSearchIndex(input);
+
+  it("matches a prefix of a word, the way typing does, with the body snippet around it", () => {
+    const hits = querySearchIndex(index, "neo");
+    expect(hits.map((hit) => hit.title)).toContain("Neon rooftop");
+    const body = querySearchIndex(index, "brea");
+    expect(body[0]?.title).toBe("Budget notes");
+    expect(body[0]?.snippet).toContain("breakeven");
+  });
+
+  it("ranks a title match above a body match inside Chats", () => {
+    const hits = querySearchIndex(
+      buildSearchIndex({
+        conversations: [
+          conversation("body-first", "Weekly digest", "neon appears only in this body", 99),
+          conversation("title-hit", "Neon nights", "nothing relevant", 1),
+        ],
+        jobs: [],
+        artifacts: [],
+      }),
+      "neon",
+    );
+    expect(hits.map((hit) => hit.title)).toEqual(["Neon nights", "Weekly digest"]);
+  });
+
+  it("requires every word of a multi-word query to match somewhere in the document", () => {
+    const hits = querySearchIndex(index, "neon rooftop");
+    expect(hits.map((hit) => hit.title)).toContain("Neon rooftop");
+    expect(hits.map((hit) => hit.title)).not.toContain("Neon test run");
+    expect(hits.map((hit) => hit.title)).not.toContain("neon-frame.png");
+  });
+
+  it("groups results Chats, Tasks, Files, Models in that order", () => {
+    const hits = querySearchIndex(index, "neon");
+    const order = ["chats", "tasks", "files", "models"];
+    const seen = [...new Set(hits.map((hit) => hit.category))];
+    expect(seen).toEqual(order.filter((category) => seen.includes(category)));
+    expect(hits.find((hit) => hit.category === "tasks")?.target).toEqual({
+      type: "tasks",
+      id: "j1",
+    });
+  });
+
+  it("never shows a job's raw status enum, in the index or the plain search", () => {
+    const stopped = { ...job("j9", "Neon test run", 50), status: "cancelRequested" as const };
+    const indexed = querySearchIndex(
+      buildSearchIndex({ conversations: [], jobs: [stopped], artifacts: [] }),
+      "neon",
+    );
+    expect(indexed[0]?.snippet).toContain("Cancel requested");
+    expect(indexed[0]?.snippet).not.toContain("cancelRequested");
+    const plain = searchAll({ conversations: [], jobs: [stopped], artifacts: [] }, "neon");
+    expect(plain[0]?.snippet).toContain("Cancel requested");
+    expect(plain[0]?.snippet).not.toContain("cancelRequested");
+  });
+
+  it("returns nothing for a blank query", () => {
+    expect(querySearchIndex(index, "")).toEqual([]);
+    expect(querySearchIndex(index, "   ")).toEqual([]);
   });
 });

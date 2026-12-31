@@ -5,11 +5,13 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
+import { SubHeader } from "@/components/navigation/SubHeader";
 import { EmptyState } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { relativeTime } from "@/lib/kaggle";
 import { useComposerClearance } from "@/lib/layout";
+import { goBackOrHome } from "@/lib/navigation";
 import { chatsOf, chatsWithoutProject } from "@/lib/projects";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -84,8 +86,9 @@ export default function ProjectScreen() {
       className="flex-1 bg-background"
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <AppBar
+      <SubHeader
         title={project.name}
+        onBack={goBackOrHome}
         action={{
           label: "New chat in this project",
           icon: "square.and.pencil",
@@ -95,6 +98,7 @@ export default function ProjectScreen() {
       />
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingBottom:
             Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
@@ -188,35 +192,37 @@ export default function ProjectScreen() {
           </Text>
 
           {renaming ? (
-            <View className="flex-row items-center gap-2 pb-2">
+            <View className="gap-2 pb-2">
               <TextInput
                 accessibilityLabel="Project name"
-                className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
+                className="min-h-[44px] rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
                 value={name}
                 onChangeText={setName}
                 onSubmitEditing={saveName}
                 returnKeyType="done"
                 autoFocus
               />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel renaming project"
-                className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
-                onPress={() => {
-                  setName(project.name);
-                  setRenaming(false);
-                }}
-              >
-                <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Save project name"
-                className="min-h-[44px] items-center justify-center rounded-control bg-primary px-4 active:opacity-70"
-                onPress={saveName}
-              >
-                <Text className="text-[15px] font-semibold text-primary-foreground">Save</Text>
-              </Pressable>
+              <View className="flex-row justify-end gap-2">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel renaming project"
+                  className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
+                  onPress={() => {
+                    setName(project.name);
+                    setRenaming(false);
+                  }}
+                >
+                  <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Save project name"
+                  className="min-h-[44px] items-center justify-center rounded-control bg-primary px-4 active:opacity-70"
+                  onPress={saveName}
+                >
+                  <Text className="text-[15px] font-semibold text-primary-foreground">Save</Text>
+                </Pressable>
+              </View>
             </View>
           ) : (
             <Pressable

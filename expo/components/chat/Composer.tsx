@@ -183,7 +183,7 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      className="min-h-[44px] items-center active:opacity-70"
+      className="min-h-[44px] items-center justify-center active:opacity-70"
       onPress={onPress}
       {...accessibility}
     >

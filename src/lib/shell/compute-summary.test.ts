@@ -61,4 +61,11 @@ describe("the queue line", () => {
     expect(queueLine([job("a", "running", 1)])).toBe("1 run in progress");
     expect(queueLine([job("a", "queued", 1), job("b", "queued", 2)])).toBe("2 runs queued");
   });
+
+  it("counts a run being cancelled as stopping, not queued", () => {
+    expect(queueLine([job("a", "cancelRequested", 1)])).toBe("1 run stopping");
+    expect(queueLine([job("a", "running", 1), job("b", "cancelRequested", 2)])).toBe(
+      "1 running · 1 stopping",
+    );
+  });
 });

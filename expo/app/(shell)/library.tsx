@@ -1,7 +1,8 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, Platform, Pressable, View } from "react-native";
+import { FlatList, Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Preview } from "@/components/media/Preview";
 import { AppBar } from "@/components/navigation/AppBar";
@@ -24,6 +25,7 @@ import { useThemeColors } from "@/lib/theme";
 
 /** Files saved from Kaggle runs, newest first. */
 export default function LibraryScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const toast = useToast();
   const barClearance = useComposerClearance();
@@ -111,7 +113,13 @@ export default function LibraryScreen() {
             Kaggle runs{summary ? ` · ${summary}` : ""}
           </Text>
           {filters.length > 2 ? (
-            <View className="flex-row gap-2 px-4 pb-3">
+            <ScrollView
+              horizontal
+              className="flex-none"
+              style={{ flexGrow: 0 }}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}
+            >
               {LIBRARY_FILTERS.filter((option) => filters.includes(option.value)).map((option) => {
                 const selected = option.value === filter;
                 return (
@@ -119,7 +127,7 @@ export default function LibraryScreen() {
                     key={option.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    className={`min-h-[44px] flex-1 items-center justify-center rounded-full px-3 ${
+                    className={`min-h-[44px] items-center justify-center rounded-full px-4 ${
                       selected ? "bg-primary" : "bg-secondary active:opacity-70"
                     }`}
                     onPress={() => setFilter(option.value)}
@@ -134,7 +142,7 @@ export default function LibraryScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           ) : null}
         </>
       ) : null}
@@ -169,7 +177,10 @@ export default function LibraryScreen() {
         <FlatList
           data={shown}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? barClearance : 32 }}
+          contentContainerStyle={{
+            paddingBottom:
+              Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
+          }}
           ItemSeparatorComponent={() => <View className="ml-[72px] h-hairline bg-border" />}
           renderItem={({ item }) => (
             <View className="flex-row items-center gap-3 px-5 py-3">

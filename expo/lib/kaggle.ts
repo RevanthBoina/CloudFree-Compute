@@ -120,7 +120,7 @@ export function statusLabel(status: KaggleJobStatus): { label: string; tone: Sta
     case "error":
       return { label: "Failed", tone: "error" };
     case "cancelRequested":
-      return { label: "Stopping", tone: "pending" };
+      return { label: "Cancel requested", tone: "pending" };
     case "cancelAcknowledged":
       return { label: "Stopped", tone: "muted" };
     case "newScript":

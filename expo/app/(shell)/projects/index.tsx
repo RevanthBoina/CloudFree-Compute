@@ -50,10 +50,10 @@ export default function ProjectsScreen() {
       />
 
       {naming ? (
-        <View className="flex-row items-center gap-2 px-4 py-3">
+        <View className="gap-2 px-4 py-3">
           <TextInput
             accessibilityLabel="Project name"
-            className="min-h-[44px] flex-1 rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
+            className="min-h-[44px] rounded-control bg-secondary px-3 text-[16px] text-foreground outline-none"
             placeholder="Project name"
             placeholderTextColor={colors.mutedForeground}
             value={name}
@@ -62,25 +62,27 @@ export default function ProjectsScreen() {
             returnKeyType="done"
             autoFocus
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel new project"
-            className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
-            onPress={() => {
-              setName("");
-              setNaming(false);
-            }}
-          >
-            <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create project"
-            className="min-h-[44px] items-center justify-center rounded-control bg-primary px-4 active:opacity-70"
-            onPress={create}
-          >
-            <Text className="text-[15px] font-semibold text-primary-foreground">Create</Text>
-          </Pressable>
+          <View className="flex-row justify-end gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel new project"
+              className="min-h-[44px] items-center justify-center rounded-control px-3 active:bg-secondary"
+              onPress={() => {
+                setName("");
+                setNaming(false);
+              }}
+            >
+              <Text className="text-[15px] font-medium text-muted-foreground">Cancel</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create project"
+              className="min-h-[44px] items-center justify-center rounded-control bg-primary px-4 active:opacity-70"
+              onPress={create}
+            >
+              <Text className="text-[15px] font-semibold text-primary-foreground">Create</Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -94,6 +96,7 @@ export default function ProjectsScreen() {
         <FlatList
           data={summaries}
           keyExtractor={(item) => item.project.id}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingBottom:
               Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),

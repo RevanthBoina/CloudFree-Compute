@@ -12,7 +12,11 @@ export default function DataPrivacyScreen() {
     <View className="flex-1 bg-background">
       <SubHeader title="Data & privacy" onBack={() => router.back()} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 28 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: insets.bottom + 28,
+        }}
       >
         <Text className="mb-3 text-[22px] font-semibold">Your data stays yours</Text>
         <Text className="text-[16px] leading-6 text-foreground">

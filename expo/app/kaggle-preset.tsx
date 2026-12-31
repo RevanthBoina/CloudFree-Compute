@@ -165,7 +165,11 @@ export default function KagglePresetScreen() {
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: insets.bottom + 32,
+          }}
         >
           {!signedIn ? (
             <SignInNotice
@@ -279,6 +283,11 @@ export default function KagglePresetScreen() {
                 textAlignVertical="top"
                 maxLength={2000}
               />
+              {!prompt.trim() ? (
+                <Text className="mt-2 text-[13px] leading-5 text-muted-foreground">
+                  Enter a prompt to start on Kaggle.
+                </Text>
+              ) : null}
 
               <Text className="mb-2 mt-6 text-[15px] font-medium">Frame</Text>
               <View className="flex-row gap-2">

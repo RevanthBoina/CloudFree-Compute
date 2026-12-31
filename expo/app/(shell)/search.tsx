@@ -39,6 +39,7 @@ export default function SearchScreen() {
   const { state, selectConversation } = useEmptyFaceState();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [isFocused, setIsFocused] = useState(false);
 
   const hits = useMemo(
     () =>
@@ -81,7 +82,11 @@ export default function SearchScreen() {
       <AppBar title="Search" />
 
       <View className="px-4 pb-2 pt-3">
-        <View className="flex-row items-center gap-2 rounded-control border-hairline border-transparent bg-secondary px-3 focus-within:border-primary">
+        <View
+          className={`flex-row items-center gap-2 rounded-control border-hairline bg-secondary px-3 ${
+            isFocused ? "border-primary" : "border-transparent"
+          }`}
+        >
           <SymbolView
             {...symbolProps("magnifyingglass")}
             size={17}
@@ -94,6 +99,8 @@ export default function SearchScreen() {
             placeholderTextColor={colors.mutedForeground}
             value={query}
             onChangeText={setQuery}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
@@ -118,6 +125,8 @@ export default function SearchScreen() {
 
       <ScrollView
         horizontal
+        className="flex-none"
+        style={{ flexGrow: 0 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}
       >

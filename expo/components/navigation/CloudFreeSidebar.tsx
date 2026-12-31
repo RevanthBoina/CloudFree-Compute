@@ -2,12 +2,14 @@
 // Rows lead to screens that exist — a destination appears here when its screen lands, never before.
 import { router } from "expo-router";
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Animated,
+  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -16,7 +18,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import type { Conversation } from "@/lib/conversation";
+import { relativeTime } from "@/lib/kaggle";
+import { useReduceMotion } from "@/lib/motion";
 import { historySections, pinnedConversations } from "@/lib/pins";
+import {
+  buildSearchIndex,
+  querySearchIndex,
+  type SearchCategory,
+  type SearchHit,
+} from "@/lib/search";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -26,6 +36,27 @@ import { useSidebarDismiss } from "./use-sidebar-dismiss";
 const PANEL_MAX_WIDTH = 320;
 /** Share of the screen the drawer takes; the rest shows the screen it was opened over. */
 const PANEL_WIDTH_SHARE = 0.8;
+
+const SEARCH_CATEGORY_LABELS: Record<SearchCategory, string> = {
+  chats: "Chats",
+  tasks: "Tasks",
+  files: "Files",
+  models: "Models",
+};
+
+const SEARCH_ICONS: Record<
+  SearchCategory,
+  { icon: "bubble.left" | "cpu" | "doc.text" | "cube"; android: string }
+> = {
+  chats: { icon: "bubble.left", android: "chat_bubble" },
+  tasks: { icon: "cpu", android: "memory" },
+  files: { icon: "doc.text", android: "description" },
+  models: { icon: "cube", android: "deployed_code" },
+};
+
+type SearchResultRow =
+  | { kind: "header"; category: SearchCategory }
+  | { kind: "hit"; hit: SearchHit };
 
 interface Row {
   key: string;
@@ -122,25 +153,51 @@ export function CloudFreeSidebar() {
     togglePinnedConversation,
   } = useEmptyFaceState();
 
+  const reduceMotion = useReduceMotion();
+  const [query, setQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const searchActive = searchFocused || query.length > 0;
+
+  const exitSearch = () => {
+    setQuery("");
+    setSearchFocused(false);
+    searchInputRef.current?.blur();
+  };
+
+  // Closing the drawer always resets the search, so reopening lands on the normal rows.
+  useEffect(() => {
+    if (!isOpen) {
+      setQuery("");
+      setSearchFocused(false);
+    }
+  }, [isOpen]);
+
   const slide = useRef(new Animated.Value(-1)).current;
   const [mounted, setMounted] = useState(isOpen);
   const panelWidth = Math.min(PANEL_MAX_WIDTH, Math.round(width * PANEL_WIDTH_SHARE));
 
-  // Animate both in and out, unmounting only after the slide-out finishes.
+  // Animate both in and out with a damped spring, unmounting only after the slide-out finishes;
+  // under Reduce Motion the drawer is simply there, with no travel to speak of.
   useEffect(() => {
     if (isOpen) setMounted(true);
-    const animation = Animated.timing(slide, {
-      toValue: isOpen ? 0 : -1,
-      duration: isOpen ? 200 : 180,
-      useNativeDriver: true,
-    });
+    const animation = reduceMotion
+      ? Animated.timing(slide, { toValue: isOpen ? 0 : -1, duration: 0, useNativeDriver: true })
+      : Animated.spring(slide, {
+          toValue: isOpen ? 0 : -1,
+          useNativeDriver: true,
+          stiffness: 170,
+          damping: 22,
+          mass: 0.9,
+        });
     animation.start(({ finished }) => {
       if (finished && !isOpen) setMounted(false);
     });
     return () => animation.stop();
-  }, [isOpen, slide]);
+  }, [isOpen, slide, reduceMotion]);
 
-  useSidebarDismiss(isOpen, close);
+  // Back or Escape first leaves search (restoring the rows); only then does it close the drawer.
+  useSidebarDismiss(isOpen, searchActive ? exitSearch : close);
 
   const pinned = useMemo(
     () => pinnedConversations(state.conversations, state.pinnedConversationIds),
@@ -159,10 +216,58 @@ export function CloudFreeSidebar() {
       job.status === "queued" || job.status === "running" || job.status === "cancelRequested",
   );
 
+  const searchIndex = useMemo(
+    () =>
+      buildSearchIndex({
+        conversations: state.conversations,
+        jobs: state.kaggle.jobs,
+        artifacts: state.kaggle.artifacts,
+      }),
+    [state.conversations, state.kaggle.jobs, state.kaggle.artifacts],
+  );
+  const searchHits = useMemo(
+    () => querySearchIndex(searchIndex, query),
+    [searchIndex, query],
+  );
+  const searchRows = useMemo<SearchResultRow[]>(() => {
+    const rows: SearchResultRow[] = [];
+    let lastCategory: SearchCategory | null = null;
+    for (const hit of searchHits) {
+      if (hit.category !== lastCategory) {
+        rows.push({ kind: "header", category: hit.category });
+        lastCategory = hit.category;
+      }
+      rows.push({ kind: "hit", hit });
+    }
+    return rows;
+  }, [searchHits]);
+
+  const openHit = (hit: SearchHit) => {
+    searchInputRef.current?.blur();
+    switch (hit.target.type) {
+      case "chats":
+        selectConversation(hit.target.id);
+        close();
+        router.navigate("/");
+        return;
+      case "tasks":
+        close();
+        router.push(`/kaggle-job?jobId=${encodeURIComponent(hit.target.id)}`);
+        return;
+      case "files":
+        close();
+        router.navigate("/library");
+        return;
+      case "models":
+        close();
+        router.navigate("/models");
+        return;
+    }
+  };
+
   const go = (
     path:
       | "/"
-      | "/search"
       | "/projects"
       | "/compute"
       | "/plugins"
@@ -174,8 +279,6 @@ export function CloudFreeSidebar() {
     close();
     router.navigate(path);
   };
-
-  const openSearch = () => go("/search");
 
   const openConversation = (id: string) => {
     selectConversation(id);
@@ -265,20 +368,45 @@ export function CloudFreeSidebar() {
         >
           {/* A shortlist, never a full screen: every row here opens a screen of its own. */}
           <View className="flex-row items-center gap-1 px-3 pb-1 pt-2">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Search for chats"
-              accessibilityHint="Opens search full screen"
-              className="min-h-[44px] flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-3 active:opacity-80"
-              onPress={openSearch}
+            <View
+              className={`min-h-[44px] flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-3 ${
+                searchFocused ? "border-hairline border-primary" : "border-hairline border-transparent"
+              }`}
             >
               <SymbolView
                 {...symbolProps("magnifyingglass")}
                 size={17}
                 tintColor={colors.mutedForeground}
               />
-              <Text className="text-[15px] text-muted-foreground">Search for chats</Text>
-            </Pressable>
+              <TextInput
+                ref={searchInputRef}
+                accessibilityLabel="Search chats, runs, files and models"
+                className="min-h-[44px] flex-1 text-[15px] text-foreground outline-none"
+                placeholder="Search for chats"
+                placeholderTextColor={colors.mutedForeground}
+                value={query}
+                onChangeText={setQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+              />
+              {query.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
+                  onPress={exitSearch}
+                >
+                  <SymbolView
+                    {...symbolProps("xmark.circle.fill")}
+                    size={17}
+                    tintColor={colors.mutedForeground}
+                  />
+                </Pressable>
+              ) : null}
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close menu"
@@ -289,6 +417,59 @@ export function CloudFreeSidebar() {
             </Pressable>
           </View>
 
+          {searchActive ? (
+            <FlatList
+              className="flex-1"
+              data={searchRows}
+              keyExtractor={(row) =>
+                row.kind === "header" ? `header-${row.category}` : row.hit.id
+              }
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 16 }}
+              ListEmptyComponent={
+                <Text className="px-3 py-4 text-sm leading-5 text-muted-foreground">
+                  {query.trim()
+                    ? `No matches for "${query.trim()}".`
+                    : "Search chats, runs, saved files and models on this device."}
+                </Text>
+              }
+              renderItem={({ item }) =>
+                item.kind === "header" ? (
+                  <Text className="px-3 pb-1 pt-4 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {SEARCH_CATEGORY_LABELS[item.category]}
+                  </Text>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${item.hit.title}`}
+                    accessibilityHint={item.hit.snippet ?? undefined}
+                    className="min-h-[56px] flex-row items-center gap-3 rounded-control px-3 py-2 active:bg-secondary"
+                    onPress={() => openHit(item.hit)}
+                  >
+                    <SymbolView
+                      {...symbolProps(SEARCH_ICONS[item.hit.category].icon)}
+                      size={20}
+                      tintColor={colors.primary}
+                    />
+                    <View className="flex-1">
+                      <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                        {item.hit.title}
+                      </Text>
+                      <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={2}>
+                        {item.hit.snippet ?? SEARCH_CATEGORY_LABELS[item.hit.category]}
+                      </Text>
+                    </View>
+                    <Text className="text-[12px] text-muted-foreground">
+                      {item.hit.at > 0
+                        ? relativeTime(item.hit.at)
+                        : SEARCH_CATEGORY_LABELS[item.hit.category]}
+                    </Text>
+                  </Pressable>
+                )
+              }
+            />
+          ) : (
           <ScrollView
             className="flex-1"
             contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 16 }}
@@ -368,6 +549,7 @@ export function CloudFreeSidebar() {
               </View>
             ))}
           </ScrollView>
+          )}
 
           <View className="border-t border-border px-3 pb-2 pt-2">
             <Pressable

@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +14,7 @@ import { readProviderKey, removeProviderKey, saveProviderKey, SecureKeyStorageEr
 import { useThemeColors } from "@/lib/theme";
 
 export default function ProviderScreen() {
+  const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const { ready, state, setProvider } = useEmptyFaceState();
   const chatPreset = modelsForTask("chat")[0];
@@ -76,7 +78,14 @@ export default function ProviderScreen() {
       <View className="flex-1 bg-background">
         <SubHeader title="Chat provider" onBack={goBackOrHome} />
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: insets.bottom + 28,
+          }}
+        >
           <Text className="mb-2 text-[22px] font-semibold">OpenAI-compatible API</Text>
           <Text className="mb-6 text-[15px] leading-5 text-muted-foreground">
             Use a compatible text endpoint and the model ID supplied by that service. This connection is for streamed text chat.

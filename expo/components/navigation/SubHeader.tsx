@@ -25,7 +25,7 @@ export function SubHeader({
   const colors = useThemeColors();
 
   return (
-    <View style={{ paddingTop: insets.top }} className="border-hairline border-border/60">
+    <View style={{ paddingTop: insets.top }} className="border-b-hairline border-border/60">
       <View className="h-[52px] flex-row items-center gap-1 px-2">
         <Pressable
           accessibilityRole="button"

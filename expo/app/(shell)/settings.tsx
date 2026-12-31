@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { Text } from "@/components/ui/Text";
@@ -80,6 +81,7 @@ function Row({
 
 /** Every setting in one place; each row opens the screen that owns it. */
 export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
   const barClearance = useComposerClearance();
   const { state, setAppearanceMode, storageIssue, signedIn, accountEmail, syncStatus } =
     useEmptyFaceState();
@@ -94,7 +96,8 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingTop: 16,
-          paddingBottom: Platform.OS === "web" ? barClearance : 32,
+          paddingBottom:
+            Platform.OS === "web" ? barClearance : Math.max(insets.bottom, 32),
         }}
       >
         <Section label="Account">
@@ -131,7 +134,7 @@ export default function SettingsScreen() {
         </Section>
 
         <Section label="Appearance">
-          <View className="flex-row rounded-control bg-secondary p-1">
+          <View className="mx-5 flex-row rounded-control bg-secondary p-1">
             {appearances.map((appearance) => {
               const selected = state.appearanceMode === appearance.value;
               return (
@@ -141,7 +144,7 @@ export default function SettingsScreen() {
                   accessibilityState={{ checked: selected }}
                   className={`min-h-[44px] flex-1 items-center justify-center rounded-control px-2 ${
                     selected
-                      ? "border-hairline border-border bg-background shadow-sm dark:shadow-none"
+                      ? "bg-background shadow-sm"
                       : "active:opacity-70"
                   }`}
                   onPress={() => setAppearanceMode(appearance.value)}
