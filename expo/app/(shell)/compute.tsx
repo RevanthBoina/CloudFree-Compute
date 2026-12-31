@@ -3,12 +3,13 @@ import { SymbolView } from "expo-symbols";
 import { useMemo } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
+import { StatusPill } from "@/components/kaggle/StatusPill";
 import { AppBar } from "@/components/navigation/AppBar";
 import { EmptyState } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useEmptyFaceState } from "@/lib/app-state";
 import { summarizeCompute } from "@/lib/compute-summary";
-import { relativeTime, type KaggleJob } from "@/lib/kaggle";
+import { relativeTime, statusLabel, type KaggleJob } from "@/lib/kaggle";
 import { useComposerClearance } from "@/lib/layout";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -19,7 +20,7 @@ function RunRow({ job }: { job: KaggleJob }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open run ${job.title || job.notebookRef}`}
-      accessibilityHint={`${job.status}, submitted ${relativeTime(job.submittedAt)}`}
+      accessibilityHint={`${statusLabel(job.status).label}, submitted ${relativeTime(job.submittedAt)}`}
       className="min-h-[56px] flex-row items-center gap-3 px-4 py-2 active:bg-secondary"
       onPress={() => router.push(`/kaggle-job?jobId=${encodeURIComponent(job.jobId)}`)}
     >
@@ -33,9 +34,10 @@ function RunRow({ job }: { job: KaggleJob }) {
           {job.title || job.notebookRef}
         </Text>
         <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1}>
-          {job.status} · {job.notebookRef} {job.versionLabel} · {relativeTime(job.submittedAt)}
+          {job.notebookRef} {job.versionLabel} · {relativeTime(job.submittedAt)}
         </Text>
       </View>
+      <StatusPill status={job.status} />
       <SymbolView {...symbolProps("chevron.right")} size={16} tintColor={colors.mutedForeground} />
     </Pressable>
   );

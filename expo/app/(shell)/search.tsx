@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 
 import { AppBar } from "@/components/navigation/AppBar";
 import { EmptyState } from "@/components/native";
@@ -74,11 +74,14 @@ export default function SearchScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <KeyboardAvoidingView
+      className="flex-1 bg-background"
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <AppBar title="Search" />
 
       <View className="px-4 pb-2 pt-3">
-        <View className="flex-row items-center gap-2 rounded-control bg-secondary px-3">
+        <View className="flex-row items-center gap-2 rounded-control border-hairline border-transparent bg-secondary px-3 focus-within:border-primary">
           <SymbolView
             {...symbolProps("magnifyingglass")}
             size={17}
@@ -86,7 +89,7 @@ export default function SearchScreen() {
           />
           <TextInput
             accessibilityLabel="Search chats, runs, files and models"
-            className="min-h-[44px] flex-1 text-[16px] text-foreground"
+            className="min-h-[44px] flex-1 text-[16px] text-foreground outline-none"
             placeholder="Chats, runs, files, models"
             placeholderTextColor={colors.mutedForeground}
             value={query}
@@ -100,7 +103,7 @@ export default function SearchScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              className="min-h-[36px] min-w-[36px] items-center justify-center active:opacity-65"
+              className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
               onPress={() => setQuery("")}
             >
               <SymbolView
@@ -113,7 +116,11 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <View className="flex-row gap-2 px-4 pb-3">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}
+      >
         {FILTERS.map((option) => {
           const selected = filter === option.value;
           return (
@@ -121,7 +128,7 @@ export default function SearchScreen() {
               key={option.value}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              className={`min-h-[32px] flex-1 items-center justify-center rounded-full px-2 ${
+              className={`min-h-[44px] items-center justify-center rounded-full px-4 ${
                 selected ? "bg-primary" : "bg-secondary active:opacity-70"
               }`}
               onPress={() => setFilter(option.value)}
@@ -136,7 +143,7 @@ export default function SearchScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {trimmed.length === 0 ? (
         <EmptyState
@@ -183,6 +190,6 @@ export default function SearchScreen() {
           )}
         />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

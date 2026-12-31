@@ -119,7 +119,7 @@ export default function LibraryScreen() {
                     key={option.value}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    className={`min-h-[32px] flex-1 items-center justify-center rounded-full px-2 ${
+                    className={`min-h-[44px] flex-1 items-center justify-center rounded-full px-3 ${
                       selected ? "bg-primary" : "bg-secondary active:opacity-70"
                     }`}
                     onPress={() => setFilter(option.value)}
@@ -180,7 +180,7 @@ export default function LibraryScreen() {
                 className="min-h-[44px] flex-1 flex-row items-center gap-3"
                 onPress={() => void open(item)}
               >
-                <SymbolView {...symbolProps("doc.text")} size={22} tintColor={colors.primary} />
+                <Preview name={item.name} uri={item.uri} size={44} />
                 <View className="flex-1">
                   <Text className="font-medium" numberOfLines={1}>
                     {item.name}
