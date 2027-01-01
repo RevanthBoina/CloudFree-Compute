@@ -30,3 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 - The phone app's backend is the TanStack Start web app at the project root with Lovable Cloud; phone data goes only through zod-declared operations under `src/routes/api/public/` and the generated `expo/lib/api.gen.ts`, so installed builds keep a stable contract.
 - Conversations stay local-first in `expo/lib/app-state.tsx` and are merged with the account by `expo/lib/sync-merge.ts` (newest copy wins); sign-in is optional so the app works without an account.
+- **Living Playbook (read & keep updated):** Before testing Kaggle models, modifying `expo/lib/tasks/runner.ts`, or building APKs, read `.agents/rules/kaggle-and-ui-playbook.md` for verified shortcuts, quant/VRAM limits, SSE proxy rules, and first-time user UX rules. Whenever you verify a new model, hit a new failure, or find a better trick, **rewrite/update `.agents/rules/kaggle-and-ui-playbook.md`** with your experience so the rules keep improving.
+- **First-time user routing:** Never leave dead-end error strings or disabled prerequisite buttons — route users directly with `expo/lib/navigation.ts` (`openKaggleConnect()`, `openSignIn()`, `goBackOrHome()`), and use `uniquePresetRunTarget()` (`expo/lib/kaggle.ts`) so Kaggle notebook titles never collide.
+
