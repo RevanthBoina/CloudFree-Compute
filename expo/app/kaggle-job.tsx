@@ -457,7 +457,7 @@ export default function KaggleJobScreen() {
                 className="min-h-[44px] flex-1 items-center justify-center rounded-control bg-destructive/10 px-3 active:opacity-70"
                 onPress={dismissLocally}
               >
-                <Text className="text-sm font-semibold text-destructive">Dismiss & retry</Text>
+                <Text className="text-sm font-semibold text-destructive">Dismiss here</Text>
               </Pressable>
             </View>
           </View>

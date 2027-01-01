@@ -40,6 +40,8 @@ import {
 import {
   canDismissLocally,
   isActiveStatus,
+  isUnconfirmedLocalStop,
+  KAGGLE_ACTIVE_EVENTS_URL,
   makeIdempotencyKey,
   queueWaitState,
   uniquePresetRunTarget,
@@ -197,6 +199,11 @@ export default function ChatScreen() {
   const activeChatProgress = useMemo(
     () => (activeChatJob ? latestProgress(activeChatJob.log ?? null) : null),
     [activeChatJob],
+  );
+  const unconfirmedStoppedCount = useMemo(
+    () =>
+      kaggle.jobs.filter((job) => job.task?.kind === "chat" && isUnconfirmedLocalStop(job)).length,
+    [kaggle.jobs],
   );
   const autoConnectedRef = useRef<string | null>(null);
   const [providerKeyPresent, setProviderKeyPresent] = useState<boolean | null>(null);
@@ -698,7 +705,7 @@ export default function ChatScreen() {
                     onPress={dismissStoppedServer}
                   >
                     <Text className="text-[13px] font-semibold text-destructive">
-                      Dismiss & retry
+                      Dismiss here
                     </Text>
                   </Pressable>
                 </View>
@@ -723,6 +730,20 @@ export default function ChatScreen() {
               Connect Kaggle API
             </Button>
           )}
+          {!activeChatJob && unconfirmedStoppedCount > 0 && !serverError ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Check dismissed runs on Kaggle"
+              className="min-h-[36px] items-center justify-center rounded-control bg-warning/10 px-3 py-1.5 active:opacity-70"
+              onPress={() => void WebBrowser.openBrowserAsync(KAGGLE_ACTIVE_EVENTS_URL)}
+            >
+              <Text className="text-center text-[12px] leading-4 text-muted-foreground">
+                {unconfirmedStoppedCount === 1
+                  ? "1 run dismissed here may still use a Kaggle GPU slot · Check Active Events"
+                  : `${unconfirmedStoppedCount} runs dismissed here may still use Kaggle GPU slots · Check Active Events`}
+              </Text>
+            </Pressable>
+          ) : null}
           {serverError ? (
             <View className="gap-2">
               <Text accessibilityRole="alert" className="text-center text-[13px] text-destructive">
@@ -733,7 +754,7 @@ export default function ChatScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Open Kaggle Active Events"
                   className="min-h-[40px] items-center justify-center rounded-control bg-secondary px-3 active:opacity-70"
-                  onPress={() => void WebBrowser.openBrowserAsync("https://www.kaggle.com/work")}
+                  onPress={() => void WebBrowser.openBrowserAsync(KAGGLE_ACTIVE_EVENTS_URL)}
                 >
                   <Text className="text-[13px] font-medium text-foreground">
                     Open Kaggle to stop old runs

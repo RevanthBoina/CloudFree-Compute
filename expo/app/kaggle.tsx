@@ -20,7 +20,12 @@ import {
   removeKaggleCredential,
   saveKaggleCredential,
 } from "@/lib/kaggle-credential";
-import { KAGGLE_SETTINGS_URL, isActiveStatus, relativeTime } from "@/lib/kaggle";
+import {
+  KAGGLE_ACTIVE_EVENTS_URL,
+  KAGGLE_SETTINGS_URL,
+  isActiveStatus,
+  relativeTime,
+} from "@/lib/kaggle";
 import { goBackOrHome } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
@@ -167,6 +172,14 @@ export default function KaggleScreen() {
                 disabled={busy}
               >
                 New notebook run
+              </Button>
+              <Button
+                variant="tinted"
+                className="mt-2 min-h-[48px]"
+                onPress={() => void WebBrowser.openBrowserAsync(KAGGLE_ACTIVE_EVENTS_URL)}
+                disabled={busy}
+              >
+                Open Kaggle Active Events
               </Button>
               <Text className="mt-2 px-1 text-[13px] leading-5 text-muted-foreground">
                 In Chat, you can start the server directly, or ask the assistant to write a

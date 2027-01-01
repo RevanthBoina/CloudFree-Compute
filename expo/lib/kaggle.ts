@@ -155,6 +155,17 @@ export function canDismissLocally(
   return false;
 }
 
+/** Kaggle's web workspace where users can inspect weekly GPU quota and stop queued batch sessions. */
+export const KAGGLE_ACTIVE_EVENTS_URL = "https://www.kaggle.com/work";
+
+/** True when a job was hidden locally without confirmation from Kaggle that it stopped. */
+export function isUnconfirmedLocalStop(
+  job: Pick<KaggleJob, "status" | "cancelMessage">,
+): boolean {
+  if (job.status !== "cancelAcknowledged" || !job.cancelMessage) return false;
+  return /on this device|hidden locally|no live kaggle session id/i.test(job.cancelMessage);
+}
+
 export type StatusTone = "pending" | "active" | "done" | "error" | "muted";
 
 export function statusLabel(status: KaggleJobStatus): { label: string; tone: StatusTone } {

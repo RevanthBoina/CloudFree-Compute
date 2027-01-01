@@ -4,6 +4,7 @@ import {
   canDismissLocally,
   formatWaitDuration,
   isKaggleRunConfig,
+  isUnconfirmedLocalStop,
   normalizeDatasetRef,
   QUEUE_SLOW_MS,
   QUEUE_STUCK_MS,
@@ -73,5 +74,25 @@ describe("stuck queue recovery helpers", () => {
     expect(
       canDismissLocally({ status: "running", sessionId: 42, submittedAt: start }, start),
     ).toBe(false);
+  });
+
+  test("flags locally-dismissed runs so users are warned before burning Kaggle's 2 GPU slots", () => {
+    expect(
+      isUnconfirmedLocalStop({
+        status: "cancelAcknowledged",
+        cancelMessage: "Marked stopped on this device. Open Kaggle if you need to stop it there.",
+      }),
+    ).toBe(true);
+    expect(
+      isUnconfirmedLocalStop({
+        status: "cancelAcknowledged",
+        cancelMessage:
+          "This queued run had no live Kaggle session id yet, so it was dismissed on this device.",
+      }),
+    ).toBe(true);
+    expect(
+      isUnconfirmedLocalStop({ status: "cancelAcknowledged", cancelMessage: "Stopped by Kaggle." }),
+    ).toBe(false);
+    expect(isUnconfirmedLocalStop({ status: "complete", cancelMessage: undefined })).toBe(false);
   });
 });
