@@ -106,6 +106,20 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     license: "See model card",
     status: "experimental",
   },
+  {
+    // Agnes-AI/Agnes-3.1-Flash itself ships only BF16 safetensors (~127 GB, custom architecture),
+    // which llama-server cannot load. This is the same model as a GGUF: the IQ3_S folder's first
+    // shard is the ~18.8 GB GPU weights; the second shard is the per-layer embedding table the
+    // runner already keeps in CPU RAM (-ot per_layer_token_embd=CPU).
+    id: "agnes-3.1-flash-iq3",
+    label: "Agnes",
+    taskType: "chat",
+    accelerator: "gpu",
+    repository: "Numaro/Agnes-3.1-Flash-NumaroQ-GGUF",
+    quant: "IQ3_S",
+    license: "Apache-2.0",
+    status: "experimental",
+  },
 ] as const;
 
 export function findModel(id: string | null | undefined): ModelPreset | null {
