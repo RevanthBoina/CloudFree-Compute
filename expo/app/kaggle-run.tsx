@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { Toggle } from "@/components/native";
 import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
@@ -24,7 +23,7 @@ import {
   type KaggleAccelerator,
   type KaggleRunConfig,
 } from "@/lib/kaggle";
-import { goBackOrHome, openKaggleConnect, openSignIn } from "@/lib/navigation";
+import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -43,7 +42,7 @@ export default function KaggleRunScreen() {
   const colors = useThemeColors();
   const params = useLocalSearchParams<{ from?: string }>();
   const fromJobId = typeof params.from === "string" ? params.from : "";
-  const { ready, state, signedIn, saveKaggleJob } = useEmptyFaceState();
+  const { ready, state, saveKaggleJob } = useEmptyFaceState();
   const account = state.kaggle.account;
 
   const [title, setTitle] = useState("CloudFree-Compute run");
@@ -242,13 +241,6 @@ export default function KaggleRunScreen() {
             </Text>
           </Pressable>
 
-          {!signedIn ? (
-            <SignInNotice
-              className="mb-5"
-              detail="You’re signed out of CloudFree-Compute. Sign in to submit this run; what you’ve entered here stays as it is."
-            />
-          ) : null}
-
           <Text className="mb-2 text-[15px] font-medium">Title</Text>
           <Input
             accessibilityLabel="Notebook title"
@@ -445,19 +437,12 @@ export default function KaggleRunScreen() {
           <Button
             className="mt-5 min-h-[52px]"
             onPress={() => {
-              if (!signedIn) openSignIn();
-              else if (!account) openKaggleConnect();
+              if (!account) openKaggleConnect();
               else void submit();
             }}
-            disabled={busy || (signedIn && Boolean(account) && runInProgress !== null)}
+            disabled={busy || (Boolean(account) && runInProgress !== null)}
           >
-            {busy
-              ? "Submitting to Kaggle…"
-              : !signedIn
-                ? "Sign in to continue"
-                : !account
-                  ? "Connect Kaggle API"
-                  : "Submit run"}
+            {busy ? "Submitting to Kaggle…" : !account ? "Connect Kaggle API" : "Submit run"}
           </Button>
           <Text className="mt-3 text-[13px] leading-5 text-muted-foreground">
             Submitting pushes a new version to your account and queues it. CloudFree-Compute cannot

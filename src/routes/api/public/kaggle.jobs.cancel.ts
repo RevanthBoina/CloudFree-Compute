@@ -14,6 +14,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs/cancel")({
         name: "cancelKaggleJob",
         summary:
           "Asks Kaggle to stop a running session when its session id is known; reports when Kaggle cannot.",
+        public: true,
         input: KaggleCancelRequest,
         output: z.object({
           cancelled: z.boolean(),

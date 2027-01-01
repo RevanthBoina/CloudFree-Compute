@@ -19,6 +19,8 @@ export interface ModelPreset {
   repository: string;
   /** Optional quantization folder inside the repository (used by GGUF chat presets). */
   quant?: string;
+  /** Optional exact GGUF file path at the repo root (or inside a subfolder) when the repo has no quant folder. */
+  file?: string;
   /** True for a preset built from the person's own HuggingFace link; never stored in MODEL_PRESETS. */
   custom?: boolean;
   license: string;
@@ -54,16 +56,17 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     license: "Apache-2.0",
     status: "experimental",
   },
-  // Chat presets sized for a Kaggle GPU quota. Labels stay to the short name the picker shows;
-  // the repository and quant folder are what the notebook actually downloads.
+  // Chat presets sized for a Kaggle 2× T4 GPU quota (30 GiB VRAM). Labels stay to the short name the
+  // picker shows; `file` targets the single root-level GGUF when the repo has no quant subfolder.
   {
     id: "muse-glimmer-1.5-30b-q5",
     label: "Muse",
     taskType: "chat",
     accelerator: "gpu",
     repository: "unsloth/Muse-Glimmer-1.5-30B-GGUF",
-    quant: "Q5_K_M",
-    license: "See model card",
+    quant: "UD-Q5_K_M",
+    file: "Muse-Glimmer-1.5-30B-UD-Q5_K_M.gguf",
+    license: "Apache-2.0",
     status: "experimental",
   },
   {
@@ -73,7 +76,8 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     accelerator: "gpu",
     repository: "unsloth/gemma-4-31B-it-GGUF",
     quant: "Q6_K",
-    license: "See model card",
+    file: "gemma-4-31B-it-Q6_K.gguf",
+    license: "Apache-2.0",
     status: "experimental",
   },
   {
@@ -83,7 +87,8 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     accelerator: "gpu",
     repository: "unsloth/gemma-4-26B-A4B-it-GGUF",
     quant: "Q8_0",
-    license: "See model card",
+    file: "gemma-4-26B-A4B-it-Q8_0.gguf",
+    license: "Apache-2.0",
     status: "experimental",
   },
   {
@@ -93,7 +98,8 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     accelerator: "gpu",
     repository: "unsloth/Inkling-2-Mini-GGUF",
     quant: "UD-Q8_K_XL",
-    license: "See model card",
+    file: "Inkling-2-Mini-UD-Q8_K_XL.gguf",
+    license: "Apache-2.0",
     status: "experimental",
   },
   {
@@ -103,7 +109,8 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
     accelerator: "gpu",
     repository: "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     quant: "Q5_K_M",
-    license: "See model card",
+    file: "Ornith-1.5-35B-Q5_K_M.gguf",
+    license: "MIT",
     status: "experimental",
   },
   {

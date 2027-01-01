@@ -15,6 +15,7 @@ export const Route = createFileRoute("/api/public/kaggle")({
         name: "connectKaggleAccount",
         summary:
           "Checks a pasted Kaggle API key with a real Kaggle request and reports the account it belongs to.",
+        public: true,
         input: z.object({ credential: KaggleCredential }),
         output: z.object({
           username: z.string().min(1).max(64),
@@ -40,10 +41,11 @@ export const Route = createFileRoute("/api/public/kaggle")({
         name: "disconnectKaggleAccount",
         summary:
           "Drops the server's short-lived copies of this user's submissions; the phone deletes the key itself.",
+        public: true,
         output: z.object({ disconnected: z.boolean() }),
         handler: async ({ userId }) => {
           const { forgetSubmissions } = await import("@/lib/kaggle/kaggle-jobs.server");
-          forgetSubmissions(userId);
+          if (userId) forgetSubmissions(userId);
           return { disconnected: true };
         },
       }),

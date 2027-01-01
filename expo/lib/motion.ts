@@ -114,7 +114,8 @@ export function useSnapDrag({ points, axis = "y", size, duration = tempo.card, o
   const min = Math.min(...points);
   const max = Math.max(...points);
   const pan = usePanGesture({
-    ...(axis === "x" ? { activeOffsetX: [-8, 8] } : { activeOffsetY: [-8, 8] }),
+    activeOffsetX: axis === "x" ? [-8, 8] : undefined,
+    activeOffsetY: axis === "y" ? [-8, 8] : undefined,
     onBegin: () => {
       "worklet";
       cancelAnimation(offset);

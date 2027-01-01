@@ -158,18 +158,23 @@ describe("the 30 GB chat presets", () => {
     ]);
   });
 
-  it("points each new preset at its verified GGUF repository and quant folder", () => {
+  it("points each new preset at its verified GGUF repository, quant and root file", () => {
     expect(
       modelsForTask("chat")
         .slice(1)
-        .map((preset) => [preset.repository, preset.quant]),
+        .map((preset) => [preset.repository, preset.quant, preset.file ?? null, preset.license]),
     ).toEqual([
-      ["unsloth/Muse-Glimmer-1.5-30B-GGUF", "Q5_K_M"],
-      ["unsloth/gemma-4-31B-it-GGUF", "Q6_K"],
-      ["unsloth/gemma-4-26B-A4B-it-GGUF", "Q8_0"],
-      ["unsloth/Inkling-2-Mini-GGUF", "UD-Q8_K_XL"],
-      ["ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Q5_K_M"],
-      ["Numaro/Agnes-3.1-Flash-NumaroQ-GGUF", "IQ3_S"],
+      [
+        "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+        "UD-Q5_K_M",
+        "Muse-Glimmer-1.5-30B-UD-Q5_K_M.gguf",
+        "Apache-2.0",
+      ],
+      ["unsloth/gemma-4-31B-it-GGUF", "Q6_K", "gemma-4-31B-it-Q6_K.gguf", "Apache-2.0"],
+      ["unsloth/gemma-4-26B-A4B-it-GGUF", "Q8_0", "gemma-4-26B-A4B-it-Q8_0.gguf", "Apache-2.0"],
+      ["unsloth/Inkling-2-Mini-GGUF", "UD-Q8_K_XL", "Inkling-2-Mini-UD-Q8_K_XL.gguf", "Apache-2.0"],
+      ["ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Q5_K_M", "Ornith-1.5-35B-Q5_K_M.gguf", "MIT"],
+      ["Numaro/Agnes-3.1-Flash-NumaroQ-GGUF", "IQ3_S", null, "Apache-2.0"],
     ]);
   });
 

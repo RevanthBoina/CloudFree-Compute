@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { StatusPill } from "@/components/kaggle/StatusPill";
 import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
@@ -32,7 +31,7 @@ export default function KaggleScreen() {
   const colors = useThemeColors();
   const toast = useToast();
   const params = useLocalSearchParams<{ then?: string }>();
-  const { ready, state, setKaggleAccount, signedIn } = useEmptyFaceState();
+  const { ready, state, setKaggleAccount } = useEmptyFaceState();
   const account = state.kaggle.account;
 
   const [token, setToken] = useState("");
@@ -138,12 +137,6 @@ export default function KaggleScreen() {
         >
           {account && keyOnDevice !== false ? (
             <View className="px-5">
-              {!signedIn ? (
-                <SignInNotice
-                  className="mb-4"
-                  detail="You’re signed out of CloudFree-Compute. Sign in to start runs, check on them and save their files. Your Kaggle key is still on this device."
-                />
-              ) : null}
               <View className="rounded-card bg-card p-4">
                 <View className="flex-row items-center gap-3">
                   <SymbolView
@@ -171,7 +164,7 @@ export default function KaggleScreen() {
                 variant="tinted"
                 className="mt-2 min-h-[48px]"
                 onPress={() => router.push("/kaggle-run")}
-                disabled={busy || !signedIn}
+                disabled={busy}
               >
                 New notebook run
               </Button>
@@ -267,25 +260,6 @@ export default function KaggleScreen() {
                   </Pressable>
                 )}
               </View>
-            </View>
-          ) : !signedIn ? (
-            <View className="px-5">
-              <Text className="text-[22px] font-semibold">
-                Run notebooks on your own Kaggle account
-              </Text>
-              <Text className="mt-2 text-[15px] leading-5 text-muted-foreground">
-                Start a notebook from your phone, follow it while Kaggle runs it, and keep the files
-                it produces in Library.
-              </Text>
-              <View className="mt-5 rounded-card bg-card p-4">
-                <Step number={1} text="Sign in to your CloudFree-Compute account." />
-                <Step number={2} text="Paste your Kaggle API token." />
-                <Step number={3} text="Run notebooks, chat servers, images and video." />
-              </View>
-              <SignInNotice
-                className="mt-5"
-                detail="CloudFree-Compute passes your requests to Kaggle through your account, so sign in first. You’ll come straight back here to connect Kaggle."
-              />
             </View>
           ) : (
             <View className="px-5">

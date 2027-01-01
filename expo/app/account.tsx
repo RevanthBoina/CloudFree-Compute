@@ -9,6 +9,7 @@ import { Text } from "@/components/ui/Text";
 import { lovable, NativeSignInError } from "@/integrations/lovable";
 import { deleteAccount } from "@/lib/api.gen";
 import { useEmptyFaceState, type SyncStatus } from "@/lib/app-state";
+import { goBackOrHome } from "@/lib/navigation";
 import { getAccessToken, signIn, signOut, signUp } from "@/lib/supabase-auth";
 import { useAppColorScheme, useThemeColors } from "@/lib/theme";
 
@@ -32,13 +33,13 @@ export default function AccountScreen() {
   useEffect(() => {
     const justSignedIn = signedIn && !wasSignedIn.current;
     wasSignedIn.current = signedIn;
-    if (justSignedIn && params.then === "back" && router.canGoBack()) router.back();
+    if (justSignedIn && params.then === "back") goBackOrHome();
   }, [signedIn, params.then]);
 
   return (
     <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View className="flex-1 bg-background">
-        <SubHeader title="Account" onBack={() => router.back()} />
+        <SubHeader title="Account" onBack={goBackOrHome} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: insets.bottom + 28 }}>
           {signedIn ? (
             <SignedIn email={accountEmail} syncStatus={syncStatus} onRetry={syncNow} />

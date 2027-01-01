@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -37,8 +38,10 @@ import {
   type ComposerMode,
 } from "@/lib/composer";
 import {
+  canDismissLocally,
   isActiveStatus,
   makeIdempotencyKey,
+  queueWaitState,
   uniquePresetRunTarget,
   type KaggleRunConfig,
 } from "@/lib/kaggle";
@@ -55,7 +58,7 @@ import {
   saveChatSessionKey,
 } from "@/lib/kaggle-credential";
 import { findModel, modelsForTask } from "@/lib/models/registry";
-import { openKaggleConnect, openSignIn } from "@/lib/navigation";
+import { openKaggleConnect } from "@/lib/navigation";
 import { buildManifest, chatParams } from "@/lib/tasks/manifest";
 import { latestEndpoint, latestProgress } from "@/lib/tasks/progress";
 import { presetNotebook } from "@/lib/tasks/runner";
@@ -84,7 +87,6 @@ export default function ChatScreen() {
   const {
     state,
     ready,
-    signedIn,
     storageIssue,
     createConversation,
     startTurn,
@@ -197,6 +199,44 @@ export default function ChatScreen() {
     [activeChatJob],
   );
   const autoConnectedRef = useRef<string | null>(null);
+  const [providerKeyPresent, setProviderKeyPresent] = useState<boolean | null>(null);
+  const [queueNow, setQueueNow] = useState(() => Date.now());
+  const activeQueueWait = useMemo(
+    () => (activeChatJob ? queueWaitState(activeChatJob, queueNow) : null),
+    [activeChatJob, queueNow],
+  );
+  const [stopFailedLocallyDismissable, setStopFailedLocallyDismissable] = useState(false);
+
+  // Tick every 5s only while a chat server sits in `queued` so wait-time hints stay live without idle timers.
+  useEffect(() => {
+    if (!activeChatJob || activeChatJob.status !== "queued") {
+      setStopFailedLocallyDismissable(false);
+      return;
+    }
+    setQueueNow(Date.now());
+    const id = setInterval(() => setQueueNow(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, [activeChatJob?.jobId, activeChatJob?.status]);
+
+  // On web, the provider key lives only in memory while state.provider persists in localStorage.
+  // Checking it lets the top status strip warn instead of showing a stale green "Live server" dot.
+  useEffect(() => {
+    if (!ready || !state.provider) {
+      setProviderKeyPresent(null);
+      return;
+    }
+    let active = true;
+    readProviderKey()
+      .then((key) => {
+        if (active) setProviderKeyPresent(Boolean(key));
+      })
+      .catch(() => {
+        if (active) setProviderKeyPresent(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ready, state.provider]);
 
   // While a chat server notebook is booting on Kaggle, poll its log and auto-connect the chat box when ready.
   useEffect(() => {
@@ -256,10 +296,6 @@ export default function ChatScreen() {
 
   const startChatServer = async () => {
     if (startingServer || !selectedChatPreset) return;
-    if (!signedIn) {
-      openSignIn();
-      return;
-    }
     if (!kaggle.account) {
       openKaggleConnect();
       return;
@@ -278,7 +314,12 @@ export default function ChatScreen() {
         preset: selectedChatPreset.id,
         repository: selectedChatPreset.repository,
         prompt: "",
-        params: chatParams(selectedChatPreset.quant ?? "", 4096, sessionKey),
+        params: chatParams(
+          selectedChatPreset.quant ?? "",
+          4096,
+          sessionKey,
+          selectedChatPreset.file,
+        ),
       });
       if (!manifest) {
         setServerError("Could not build the chat server manifest.");
@@ -346,10 +387,27 @@ export default function ChatScreen() {
         }
       }
       if (activeChatJob) {
+        if (activeChatJob.status === "queued" && !activeChatJob.sessionId) {
+          applyKaggleStatus(activeChatJob.jobId, {
+            status: "cancelAcknowledged",
+            failureMessage: null,
+            sessionId: null,
+            checkedAt: Date.now(),
+          });
+          updateKaggleJob(activeChatJob.jobId, {
+            cancelMessage:
+              "This queued run had no live Kaggle session id yet, so it was dismissed on this device. Open it on Kaggle if it starts later.",
+          });
+          setStopFailedLocallyDismissable(false);
+          await removeProviderKey().catch(() => {});
+          setProvider(null);
+          return;
+        }
         const credential = await readKaggleCredential();
         if (!credential) {
+          setStopFailedLocallyDismissable(true);
           setServerError(
-            "Kaggle credentials are missing on this device, so the run could not be stopped on Kaggle. Reconnect Kaggle, then try Stop Server again.",
+            "Kaggle credentials are missing on this device, so the run could not be stopped on Kaggle. Reconnect Kaggle or tap Dismiss to clear it here.",
           );
           return;
         }
@@ -370,6 +428,7 @@ export default function ChatScreen() {
           if (result.message) {
             updateKaggleJob(activeChatJob.jobId, { cancelMessage: result.message });
           }
+          setStopFailedLocallyDismissable(false);
         } catch (issue) {
           if (issue instanceof ApiError && issue.status === 404) {
             // Kaggle confirms the notebook is gone, so it is stopped everywhere that matters: close
@@ -384,9 +443,11 @@ export default function ChatScreen() {
               cancelMessage:
                 "Kaggle no longer lists this notebook, so it was marked stopped on this device.",
             });
+            setStopFailedLocallyDismissable(false);
           } else {
+            setStopFailedLocallyDismissable(true);
             setServerError(
-              `${describeKaggleFailure(issue)} The server was not stopped — try Stop Server again.`,
+              `${describeKaggleFailure(issue)} Tap Dismiss to clear it here, or stop it on kaggle.com.`,
             );
             return;
           }
@@ -400,8 +461,8 @@ export default function ChatScreen() {
   };
 
   /**
-   * Kaggle accepted a cancel but never acknowledged it, or no longer lists the run. Closing the local
-   * record is the way out: the strip must never leave a person stuck with a run that only exists here.
+   * Kaggle accepted a cancel but never acknowledged it, stuck in queue, or no longer lists the run.
+   * Closing the local record is the way out: the strip must never leave a person stuck.
    */
   const dismissStoppedServer = () => {
     if (!activeChatJob) return;
@@ -412,8 +473,9 @@ export default function ChatScreen() {
       checkedAt: Date.now(),
     });
     updateKaggleJob(activeChatJob.jobId, {
-      cancelMessage: "Marked stopped on this device. Kaggle has not confirmed this run stopped.",
+      cancelMessage: "Marked stopped on this device. Open Kaggle if you need to stop it there.",
     });
+    setStopFailedLocallyDismissable(false);
     setServerError(null);
   };
 
@@ -584,46 +646,77 @@ export default function ChatScreen() {
       {!state.provider ? (
         <View className="mt-5 w-full max-w-[320px] gap-2.5">
           {activeChatJob ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open Kaggle server run"
-              accessibilityHint="Follow the boot log on Kaggle"
-              className="min-h-[56px] flex-row items-center gap-3 rounded-card border border-border bg-card px-4 active:bg-secondary"
-              onPress={() =>
-                router.push(`/kaggle-job?jobId=${encodeURIComponent(activeChatJob.jobId)}`)
-              }
-            >
-              <ActivityIndicator size="small" color={colors.primary} />
-              <View className="flex-1">
-                <Text className="font-semibold text-foreground" numberOfLines={2}>
-                  {activeChatProgress?.note ??
-                    (activeChatJob.status === "queued" ? "Going to start…" : "One moment…")}
-                </Text>
-                <Text className="mt-0.5 text-[12px] text-muted-foreground">
-                  Tap to follow the log
-                </Text>
-              </View>
-              <SymbolView
-                {...symbolProps("chevron.right")}
-                size={16}
-                tintColor={colors.mutedForeground}
-              />
-            </Pressable>
+            <View className="gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Kaggle server run"
+                accessibilityHint="Follow the boot log on Kaggle"
+                className="min-h-[56px] flex-row items-center gap-3 rounded-card border border-border bg-card px-4 py-3 active:bg-secondary"
+                onPress={() =>
+                  router.push(`/kaggle-job?jobId=${encodeURIComponent(activeChatJob.jobId)}`)
+                }
+              >
+                <ActivityIndicator
+                  size="small"
+                  color={activeQueueWait?.stuck ? colors.warning : colors.primary}
+                />
+                <View className="flex-1">
+                  <Text className="font-semibold text-foreground" numberOfLines={2}>
+                    {activeChatProgress?.note ??
+                      (activeChatJob.status === "queued"
+                        ? activeQueueWait?.slow
+                          ? `Kaggle queue · ${activeQueueWait.elapsedLabel}`
+                          : "Going to start…"
+                        : "One moment…")}
+                  </Text>
+                  <Text className="mt-0.5 text-[12px] text-muted-foreground">
+                    {activeQueueWait?.stuck
+                      ? "Busy queue, GPU quota reached, or another run active."
+                      : "Tap to follow the log"}
+                  </Text>
+                </View>
+                <SymbolView
+                  {...symbolProps("chevron.right")}
+                  size={16}
+                  tintColor={colors.mutedForeground}
+                />
+              </Pressable>
+              {activeQueueWait?.slow || canDismissLocally(activeChatJob, queueNow) ? (
+                <View className="flex-row gap-2">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open on Kaggle"
+                    className="min-h-[40px] flex-1 flex-row items-center justify-center gap-1.5 rounded-control bg-secondary px-3 active:opacity-70"
+                    onPress={() => void WebBrowser.openBrowserAsync(activeChatJob.notebookUrl)}
+                  >
+                    <Text className="text-[13px] font-medium text-foreground">Open on Kaggle</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss stuck server"
+                    className="min-h-[40px] flex-1 flex-row items-center justify-center gap-1.5 rounded-control bg-destructive/10 px-3 active:opacity-70"
+                    onPress={dismissStoppedServer}
+                  >
+                    <Text className="text-[13px] font-semibold text-destructive">
+                      Dismiss & retry
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
           ) : kaggle.account && defaultChatPreset ? (
             <Button
               className="min-h-[50px]"
               disabled={startingServer}
               onPress={() => void startChatServer()}
             >
-              {!signedIn
-                ? "Sign in to start server"
-                : startingServer
-                  ? "Going to start…"
-                  : composer.modelId &&
-                      selectedChatPreset &&
-                      selectedChatPreset.id === composer.modelId
-                    ? `Start ${selectedChatPreset.label} server`
-                    : "Start Server"}
+              {startingServer
+                ? "Going to start…"
+                : composer.modelId &&
+                    selectedChatPreset &&
+                    selectedChatPreset.id === composer.modelId
+                  ? `Start ${selectedChatPreset.label} server`
+                  : "Start Server"}
             </Button>
           ) : (
             <Button className="min-h-[50px]" onPress={openKaggleConnect}>
@@ -631,9 +724,23 @@ export default function ChatScreen() {
             </Button>
           )}
           {serverError ? (
-            <Text accessibilityRole="alert" className="text-center text-[13px] text-destructive">
-              {serverError}
-            </Text>
+            <View className="gap-2">
+              <Text accessibilityRole="alert" className="text-center text-[13px] text-destructive">
+                {serverError}
+              </Text>
+              {/batch gpu session count|session count of \d+ reached/i.test(serverError) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Kaggle Active Events"
+                  className="min-h-[40px] items-center justify-center rounded-control bg-secondary px-3 active:opacity-70"
+                  onPress={() => void WebBrowser.openBrowserAsync("https://www.kaggle.com/work")}
+                >
+                  <Text className="text-[13px] font-medium text-foreground">
+                    Open Kaggle to stop old runs
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -679,16 +786,32 @@ export default function ChatScreen() {
           <>
             <View className="min-h-[44px] flex-row items-center justify-between border-b-hairline border-border/60 bg-background px-4">
               <View className="flex-row items-center gap-2">
-                <View
-                  className={`h-2 w-2 rounded-full ${state.provider ? "bg-success" : "bg-warning"}`}
-                />
-                <Text className="text-[12px] font-medium text-muted-foreground">
-                  {state.provider
-                    ? "Live server"
-                    : stoppingServer || activeChatJob?.status === "cancelRequested"
-                      ? "Stopping…"
-                      : "Starting…"}
-                </Text>
+                {state.provider && providerKeyPresent === false ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Provider key needed, tap to reconnect"
+                    className="min-h-[44px] flex-row items-center gap-2 active:opacity-70"
+                    onPress={() => router.push("/provider")}
+                  >
+                    <View className="h-2 w-2 rounded-full bg-warning" />
+                    <Text className="text-[12px] font-medium text-warning">
+                      Key needed · Reconnect
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <>
+                    <View
+                      className={`h-2 w-2 rounded-full ${state.provider ? "bg-success" : "bg-warning"}`}
+                    />
+                    <Text className="text-[12px] font-medium text-muted-foreground">
+                      {state.provider
+                        ? "Live server"
+                        : stoppingServer || activeChatJob?.status === "cancelRequested"
+                          ? "Stopping…"
+                          : "Starting…"}
+                    </Text>
+                  </>
+                )}
               </View>
               {stoppingServer ? (
                 <Pressable
@@ -705,11 +828,15 @@ export default function ChatScreen() {
                   />
                   <Text className="text-[12px] font-semibold text-destructive">Stopping…</Text>
                 </Pressable>
-              ) : !state.provider && activeChatJob?.status === "cancelRequested" ? (
+              ) : !state.provider &&
+                activeChatJob &&
+                (stopFailedLocallyDismissable ||
+                  activeChatJob.status === "cancelRequested" ||
+                  canDismissLocally(activeChatJob, queueNow)) ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Mark stopped and dismiss"
-                  accessibilityHint="Use when Kaggle has not confirmed this run stopped"
+                  accessibilityHint="Use when Kaggle has not started or confirmed this run stopped"
                   className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-secondary px-3 active:opacity-70"
                   onPress={dismissStoppedServer}
                 >

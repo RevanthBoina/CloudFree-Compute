@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs")({
         name: "submitKaggleJob",
         summary:
           "Pushes one notebook version to the caller's own Kaggle account and returns the run to track.",
+        public: true,
         input: z.object({
           credential: KaggleCredential,
           // The phone generates this once per submission attempt, so a retry cannot queue a second run.
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs")({
             throw apiError(400, "Use a notebook reference in the form owner/notebook-slug.");
           try {
             const result = await submitRun({
-              userId,
+              userId: userId ?? `kaggle:${notebook.owner.toLowerCase()}`,
               credential: input.credential,
               idempotencyKey: input.idempotencyKey,
               spec: {

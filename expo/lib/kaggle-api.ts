@@ -34,7 +34,8 @@ export function describeKaggleFailure(error: unknown): string {
       const message = (body as { error: string }).error.trim();
       if (message) return message;
     }
-    if (error.status === 401) return "Sign in to CloudFree-Compute to use Kaggle compute.";
+    if (error.status === 401)
+      return "CloudFree-Compute could not authorize that Kaggle request. Reconnect your Kaggle token and try again.";
     if (error.status === 403) return "This account may not use that notebook.";
     if (error.status === 404) return "Kaggle no longer has that notebook or run.";
     if (error.status === 429) return "Too many Kaggle requests. Wait a minute, then try again.";

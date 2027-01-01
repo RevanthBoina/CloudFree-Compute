@@ -138,7 +138,7 @@ export async function* streamCompletion(
   options: CompletionRequest,
 ): AsyncGenerator<ChatStreamEvent> {
   if (!options.modelId.trim() || !options.apiKey.trim()) {
-    throw new ChatConnectionError("Add a model ID and API key in Profile before sending a prompt.");
+    throw new ChatConnectionError("Add a model ID and API key in Chat provider before sending a prompt.");
   }
 
   const wantsTools = (options.tools?.length ?? 0) > 0;

@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs/outputs")({
         name: "getKaggleJobOutputs",
         summary:
           "Files one run produced, with Kaggle's short-lived download links, plus its persisted log.",
+        public: true,
         input: KaggleJobTarget,
         output: KaggleOutputs,
         handler: async ({ input }) => {

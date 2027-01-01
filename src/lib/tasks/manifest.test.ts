@@ -116,6 +116,12 @@ describe("handing the manifest to the notebook", () => {
     expect(code).toContain("EMPTYFACE_STAGE");
     // The session bearer key travels inside the base64 manifest, never as a plaintext print.
     expect(code).not.toContain("cfk_testtoken");
+    expect(code).toContain('"http://127.0.0.1:8081/v1/chat/completions"');
+    expect(code.indexOf('"http://127.0.0.1:8081/v1/chat/completions"')).toBeLessThan(
+      code.indexOf('note="Ready!"'),
+    );
+    // Avoid Python 3.12-only nested double quotes inside f-strings.
+    expect(code).not.toContain('{quant or "."}');
   });
 });
 

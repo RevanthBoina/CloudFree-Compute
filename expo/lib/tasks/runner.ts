@@ -220,7 +220,8 @@ def run():
         if not shards:
             shards = sorted(glob.glob(os.path.join(model_dir, quant, "*.gguf")))
         if not shards:
-            raise RuntimeError(f"No GGUF shards found under {quant or "."}/ in {repo}")
+            quant_label = quant or "."
+            raise RuntimeError(f"No GGUF shards found under {quant_label}/ in {repo}")
         model_path = shards[0]
 
     stage("preparing", 65, note="One moment…")
@@ -384,6 +385,31 @@ def run():
         server.terminate()
         tunnel.terminate()
         raise RuntimeError("cloudflared did not print a trycloudflare.com URL")
+
+    # Warm CUDA kernels and KV cache once so the user's first prompt responds fast instead of hitting a cold cache.
+    try:
+        warmup_body = json.dumps(
+            {
+                "model": model_alias,
+                "messages": [{"role": "user", "content": "Hi"}],
+                "max_tokens": 1,
+                "stream": False,
+                "chat_template_kwargs": {"enable_thinking": False},
+            }
+        ).encode("utf-8")
+        warmup_headers = {"Content-Type": "application/json"}
+        if api_key:
+            warmup_headers["Authorization"] = f"Bearer {api_key}"
+        warmup_req = urllib.request.Request(
+            "http://127.0.0.1:8081/v1/chat/completions",
+            data=warmup_body,
+            headers=warmup_headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(warmup_req, timeout=60) as warmup_resp:
+            warmup_resp.read()
+    except Exception as warmup_err:
+        print(f"warmup skipped: {warmup_err}", flush=True)
 
     stage(
         "ready",

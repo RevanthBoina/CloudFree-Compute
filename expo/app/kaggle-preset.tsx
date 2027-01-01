@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { SubHeader } from "@/components/navigation/SubHeader";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -36,7 +35,7 @@ import {
   MODEL_PRESETS,
   parseHfModelInput,
 } from "@/lib/models/registry";
-import { goBackOrHome, openKaggleConnect, openSignIn } from "@/lib/navigation";
+import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 
@@ -49,7 +48,7 @@ export default function KagglePresetScreen() {
   const insets = useSafeAreaInsets();
   const colors = useThemeColors();
   const params = useLocalSearchParams<{ preset?: string }>();
-  const { ready, state, signedIn, saveKaggleJob } = useEmptyFaceState();
+  const { ready, state, saveKaggleJob } = useEmptyFaceState();
   const account = state.kaggle.account;
 
   const [presetId, setPresetId] = useState(() => {
@@ -94,7 +93,7 @@ export default function KagglePresetScreen() {
                 activePreset.quant ?? "",
                 contextSize,
                 chatSessionKey.current,
-                selectedCustom ? parsedCustom?.file : undefined,
+                selectedCustom ? parsedCustom?.file : activePreset.file,
               ),
     });
   }, [activePreset, prompt, count, seconds, aspect, contextSize, selectedCustom, parsedCustom]);
@@ -120,10 +119,6 @@ export default function KagglePresetScreen() {
       return;
     }
     setError(null);
-    if (!signedIn) {
-      openSignIn();
-      return;
-    }
     if (!account) {
       openKaggleConnect();
       return;
@@ -202,13 +197,6 @@ export default function KagglePresetScreen() {
             paddingBottom: insets.bottom + 32,
           }}
         >
-          {!signedIn ? (
-            <SignInNotice
-              className="mb-5"
-              detail="You’re signed out of CloudFree-Compute. Sign in to start this run; what you’ve entered here stays as it is."
-            />
-          ) : null}
-
           <Text className="mb-2 text-[15px] font-medium">Model</Text>
           <View className="gap-2">
             {MODEL_PRESETS.map((option) => {
@@ -481,15 +469,9 @@ export default function KagglePresetScreen() {
           <Button
             className="mt-6"
             onPress={() => void submit()}
-            disabled={!ready || busy || (signedIn && Boolean(account) && !manifest)}
+            disabled={!ready || busy || (Boolean(account) && !manifest)}
           >
-            {busy
-              ? "Starting…"
-              : !signedIn
-                ? "Sign in to continue"
-                : account
-                  ? "Start on Kaggle"
-                  : "Connect Kaggle API"}
+            {busy ? "Starting…" : account ? "Start on Kaggle" : "Connect Kaggle API"}
           </Button>
 
           <Pressable

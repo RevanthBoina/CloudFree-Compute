@@ -8,7 +8,7 @@
       "path": "/api/public/kaggle/jobs/cancel",
       "file": "src/routes/api/public/kaggle.jobs.cancel.ts",
       "summary": "Asks Kaggle to stop a running session when its session id is known; reports when Kaggle cannot.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -101,7 +101,7 @@
       "path": "/api/public/kaggle",
       "file": "src/routes/api/public/kaggle.ts",
       "summary": "Checks a pasted Kaggle API key with a real Kaggle request and reports the account it belongs to.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -184,7 +184,7 @@
       "path": "/api/public/kaggle",
       "file": "src/routes/api/public/kaggle.ts",
       "summary": "Drops the server's short-lived copies of this user's submissions; the phone deletes the key itself.",
-      "public": false,
+      "public": true,
       "input": null,
       "output": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -206,7 +206,7 @@
       "path": "/api/public/kaggle/jobs/logs",
       "file": "src/routes/api/public/kaggle.jobs.logs.ts",
       "summary": "Execution log of one run of the caller's own notebook, live while it runs and after it ends.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -289,7 +289,7 @@
       "path": "/api/public/kaggle/jobs/outputs",
       "file": "src/routes/api/public/kaggle.jobs.outputs.ts",
       "summary": "Files one run produced, with Kaggle's short-lived download links, plus its persisted log.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -400,7 +400,7 @@
       "path": "/api/public/kaggle/jobs/status",
       "file": "src/routes/api/public/kaggle.jobs.status.ts",
       "summary": "Current Kaggle status of one run of the caller's own notebook, pinned to its version.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -738,7 +738,7 @@
       "path": "/api/public/kaggle/jobs",
       "file": "src/routes/api/public/kaggle.jobs.ts",
       "summary": "Pushes one notebook version to the caller's own Kaggle account and returns the run to track.",
-      "public": false,
+      "public": true,
       "input": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -982,12 +982,12 @@
     "src/routes/api/public/account.ts": "sha256:5a68d3575487b118a392d227c2b925a6c5505aea13db5328965faf5168f0fb0c",
     "src/routes/api/public/conversations.$id.ts": "sha256:3aa8c0d6ca7155c0bb409a5a22ab2498d32bb040c92cc10d5bfc1f190bbb99d4",
     "src/routes/api/public/conversations.ts": "sha256:d4e862bcf61b28f0408f1b8fce85fa4d83b102a5bb1a7b5a55aa333701aaf080",
-    "src/routes/api/public/kaggle.jobs.cancel.ts": "sha256:db04c5a8109d950e22f392bc75ea15745c759c13b19cf5cbe632065f9383ae00",
-    "src/routes/api/public/kaggle.jobs.logs.ts": "sha256:f8c82869bbbd826decc3a05666bf156a8182c106a13f5add6bb48fa6f67c011b",
-    "src/routes/api/public/kaggle.jobs.outputs.ts": "sha256:b9176e9e5331dec2e121a2a5d93c8f31d1c1319c88ee13ffa5fe14b2e5d31c2c",
-    "src/routes/api/public/kaggle.jobs.status.ts": "sha256:508e5e1f7f0cdde5cfc27e4fb6c7f56f3697e77f85e8996f1beb0d231c474028",
-    "src/routes/api/public/kaggle.jobs.ts": "sha256:98545507a310d3aac514de6253ccfce5050cb6332e1803ec88ca0d45e02cf0f9",
-    "src/routes/api/public/kaggle.ts": "sha256:c92361baa5dfcf8d6bdeded230530087b283977f3cc369bc8c2d5ba00060300e",
+    "src/routes/api/public/kaggle.jobs.cancel.ts": "sha256:a1b9cf03a0cf8e8ef44aaf25e9c320674b0b8eb72086f8ce9dc47e0ff620c2bc",
+    "src/routes/api/public/kaggle.jobs.logs.ts": "sha256:8c6b558d4baaff4b31247e7753016818aafcd3cacc024e0901d77b2dab687b97",
+    "src/routes/api/public/kaggle.jobs.outputs.ts": "sha256:7b3f0aba9c06acfaecde671e19f667ce15461a9a9803344e7891616335914736",
+    "src/routes/api/public/kaggle.jobs.status.ts": "sha256:149faa58b6071f7f308e92e6be2e4837f307f7613aa23668ad76ccc62cbede04",
+    "src/routes/api/public/kaggle.jobs.ts": "sha256:6287c93d6158552fc09fa3f47bd530a5984c6c58a310e8db37f88ee17d2f9722",
+    "src/routes/api/public/kaggle.ts": "sha256:af74538ddaa51ab8d7a89d467b0b7add8cce746a5061537f1abd0444d6c14d46",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
   }
 }

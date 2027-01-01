@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs/status")({
         name: "getKaggleJobStatus",
         summary:
           "Current Kaggle status of one run of the caller's own notebook, pinned to its version.",
+        public: true,
         input: KaggleJobTarget,
         output: KaggleStatusReport,
         handler: async ({ input }) => {

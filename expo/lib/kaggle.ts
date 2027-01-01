@@ -107,6 +107,54 @@ export function isFinishedStatus(status: KaggleJobStatus): boolean {
   );
 }
 
+/** A Kaggle run still waiting in `queued` past this point shows wait time and recovery actions. */
+export const QUEUE_SLOW_MS = 90_000;
+/** Past this point the APK warns plainly that Kaggle's queue looks stalled or quota-blocked. */
+export const QUEUE_STUCK_MS = 3 * 60_000;
+
+/** Compact elapsed wait label for queued/starting cards, e.g. `45s`, `2m 05s`, `1h 12m`. */
+export function formatWaitDuration(elapsedMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+  return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+}
+
+/**
+ * Classifies how long a Kaggle job has been sitting in `queued` so the APK can replace an endless spinner
+ * with honest wait time, likely causes (busy queue / GPU quota / other session), and one-tap escape actions.
+ */
+export function queueWaitState(
+  job: Pick<KaggleJob, "status" | "submittedAt">,
+  now = Date.now(),
+): { slow: boolean; stuck: boolean; elapsedMs: number; elapsedLabel: string } {
+  if (job.status !== "queued") {
+    return { slow: false, stuck: false, elapsedMs: 0, elapsedLabel: "" };
+  }
+  const elapsedMs = Math.max(0, now - job.submittedAt);
+  return {
+    slow: elapsedMs >= QUEUE_SLOW_MS,
+    stuck: elapsedMs >= QUEUE_STUCK_MS,
+    elapsedMs,
+    elapsedLabel: formatWaitDuration(elapsedMs),
+  };
+}
+
+/** True when a user should always be offered a local Dismiss escape without waiting on Kaggle cancel APIs. */
+export function canDismissLocally(
+  job: Pick<KaggleJob, "status" | "sessionId" | "submittedAt">,
+  now = Date.now(),
+): boolean {
+  if (job.status === "cancelRequested") return true;
+  if (job.status === "queued" && (!job.sessionId || now - job.submittedAt >= QUEUE_SLOW_MS)) {
+    return true;
+  }
+  return false;
+}
+
 export type StatusTone = "pending" | "active" | "done" | "error" | "muted";
 
 export function statusLabel(status: KaggleJobStatus): { label: string; tone: StatusTone } {

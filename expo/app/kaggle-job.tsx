@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/lib/api.gen";
 import { copyPlainText } from "@/components/chat/MarkdownMessage";
-import { SignInNotice } from "@/components/kaggle/SignInNotice";
 import { StatusPill } from "@/components/kaggle/StatusPill";
 import { Preview } from "@/components/media/Preview";
 import { SubHeader } from "@/components/navigation/SubHeader";
@@ -36,7 +35,13 @@ import {
   type KaggleCredential,
 } from "@/lib/kaggle-credential";
 import { ArtifactSaveError, openArtifact, saveArtifactFile } from "@/lib/kaggle-files";
-import { isActiveStatus, makeArtifactId, relativeTime } from "@/lib/kaggle";
+import {
+  canDismissLocally,
+  isActiveStatus,
+  makeArtifactId,
+  queueWaitState,
+  relativeTime,
+} from "@/lib/kaggle";
 import { goBackOrHome, openKaggleConnect } from "@/lib/navigation";
 import { saveProviderKey } from "@/lib/secure-provider-key";
 import { latestEndpoint } from "@/lib/tasks/progress";
@@ -68,7 +73,6 @@ export default function KaggleJobScreen() {
   const {
     ready,
     state,
-    signedIn,
     applyKaggleStatus,
     updateKaggleJob,
     addKaggleArtifacts,
@@ -86,6 +90,8 @@ export default function KaggleJobScreen() {
   const [missingJob, setMissingJob] = useState(false);
   const [expandedLog, setExpandedLog] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
+  const [queueNow, setQueueNow] = useState(() => Date.now());
+  const [stopFailedDismissable, setStopFailedDismissable] = useState(false);
   const logScrollRef = useRef<ScrollViewInstance>(null);
   const fullLogRef = useRef<ScrollViewInstance>(null);
   const missingKey = () => {
@@ -100,7 +106,15 @@ export default function KaggleJobScreen() {
   // The missing-notebook card belongs to the run that produced it, not to whatever run opens next.
   useEffect(() => {
     setMissingJob(false);
+    setStopFailedDismissable(false);
   }, [jobId]);
+
+  useEffect(() => {
+    if (!job || job.status !== "queued") return;
+    setQueueNow(Date.now());
+    const id = setInterval(() => setQueueNow(Date.now()), 5_000);
+    return () => clearInterval(id);
+  }, [job?.jobId, job?.status]);
 
   /**
    * Status, log and output list in one pass; each piece is stored as soon as it arrives. The three calls are made
@@ -277,6 +291,18 @@ export default function KaggleJobScreen() {
     setBusy("stop");
     setError(null);
     try {
+      if (job.status === "queued" && !job.sessionId) {
+        updateKaggleJob(job.jobId, {
+          status: "cancelAcknowledged",
+          completedAt: Date.now(),
+          cancelMessage:
+            "This queued run had no live Kaggle session id yet, so it was dismissed on this device. Open it on Kaggle if it starts later.",
+        });
+        setNote("Dismissed on this device. Open Kaggle if you need to stop it there.");
+        setConfirmStop(false);
+        setStopFailedDismissable(false);
+        return;
+      }
       const credential = await readKaggleCredential();
       if (!credential) {
         missingKey();
@@ -286,25 +312,32 @@ export default function KaggleJobScreen() {
       updateKaggleJob(job.jobId, { status: result.status, cancelMessage: result.message });
       setNote(result.message);
       setConfirmStop(false);
+      setStopFailedDismissable(false);
     } catch (issue) {
-      setError(describeKaggleFailure(issue));
+      setStopFailedDismissable(true);
+      setError(`${describeKaggleFailure(issue)} You can also dismiss it on this device below.`);
     } finally {
       setBusy(null);
     }
   };
 
-  /** Kaggle does not list this notebook: close the local record so it leaves the active lists for good. */
-  const markMissingStopped = () => {
+  /** Closes the local record so a stuck/queued/cancelled run never traps the user. */
+  const dismissLocally = () => {
     if (!job) return;
     updateKaggleJob(job.jobId, {
       status: "cancelAcknowledged",
       completedAt: Date.now(),
-      cancelMessage: "Marked stopped on this device — Kaggle does not list this notebook.",
+      cancelMessage: "Marked stopped on this device. Open Kaggle if you need to stop it there.",
     });
     setMissingJob(false);
+    setConfirmStop(false);
+    setStopFailedDismissable(false);
     setError(null);
     setNote("Marked stopped on this device.");
   };
+
+  /** Kaggle does not list this notebook: close the local record so it leaves the active lists for good. */
+  const markMissingStopped = dismissLocally;
 
   if (!ready) {
     return <View className="flex-1 bg-background" />;
@@ -392,19 +425,41 @@ export default function KaggleJobScreen() {
 
         <TaskCard job={job} />
 
-        {!signedIn ? (
-          <SignInNotice
-            className="mt-4"
-            detail="You’re signed out of CloudFree-Compute. Sign in to check this run, load its log and save its files."
-          />
-        ) : null}
-
         {job.failureMessage ? (
           <View className="mt-4 rounded-card bg-destructive/10 p-4">
             <Text className="font-medium text-destructive">Kaggle reported a failure</Text>
             <Text className="mt-1 text-[14px] leading-5 text-destructive">
               {job.failureMessage}
             </Text>
+          </View>
+        ) : null}
+
+        {active && job.status === "queued" && queueWaitState(job, queueNow).slow ? (
+          <View className="mt-4 rounded-card bg-warning/10 p-4">
+            <Text className="font-semibold text-foreground">
+              Waiting in Kaggle queue · {queueWaitState(job, queueNow).elapsedLabel}
+            </Text>
+            <Text className="mt-1 text-[14px] leading-5 text-muted-foreground">
+              {queueWaitState(job, queueNow).stuck
+                ? "Kaggle has not started this run yet. Free queues can stall, your weekly GPU quota may be reached, or another session may be active on kaggle.com."
+                : "Kaggle is taking a little longer than usual to assign a worker."}
+            </Text>
+            <View className="mt-3 flex-row gap-2">
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-[44px] flex-1 items-center justify-center rounded-control bg-secondary px-3 active:opacity-70"
+                onPress={() => void WebBrowser.openBrowserAsync(job.notebookUrl)}
+              >
+                <Text className="text-sm font-medium text-foreground">Open on Kaggle</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                className="min-h-[44px] flex-1 items-center justify-center rounded-control bg-destructive/10 px-3 active:opacity-70"
+                onPress={dismissLocally}
+              >
+                <Text className="text-sm font-semibold text-destructive">Dismiss & retry</Text>
+              </Pressable>
+            </View>
           </View>
         ) : null}
 
@@ -416,7 +471,7 @@ export default function KaggleJobScreen() {
                 <Text className="mt-1 text-sm leading-5 text-muted-foreground">
                   {job.sessionId
                     ? "Kaggle stops the session it is running now."
-                    : "Kaggle stops a session only by the id it gives a live run. CloudFree-Compute will look for one; if Kaggle has none, the notebook page is the way to stop it."}
+                    : "Kaggle has not given this run a live session id yet. CloudFree-Compute can dismiss it on this device now, and you can also check it on kaggle.com."}
                 </Text>
                 <View className="mt-3 flex-row gap-2">
                   <Pressable
@@ -431,7 +486,9 @@ export default function KaggleJobScreen() {
                     className="min-h-[44px] flex-1 items-center justify-center rounded-control bg-destructive"
                     onPress={stopRun}
                   >
-                    <Text className="font-medium text-destructive-foreground">Stop run</Text>
+                    <Text className="font-medium text-destructive-foreground">
+                      {job.status === "queued" && !job.sessionId ? "Dismiss" : "Stop run"}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -441,9 +498,22 @@ export default function KaggleJobScreen() {
                 className="min-h-[44px] items-center justify-center rounded-control active:bg-secondary"
                 onPress={() => setConfirmStop(true)}
               >
-                <Text className="font-medium text-destructive">Stop run</Text>
+                <Text className="font-medium text-destructive">
+                  {job.status === "queued" && !job.sessionId ? "Dismiss queued run" : "Stop run"}
+                </Text>
               </Pressable>
             )}
+            {stopFailedDismissable || canDismissLocally(job, queueNow) ? (
+              <Pressable
+                accessibilityRole="button"
+                className="mt-2 min-h-[44px] items-center justify-center rounded-control bg-secondary active:opacity-70"
+                onPress={dismissLocally}
+              >
+                <Text className="text-sm font-medium text-foreground">
+                  Mark stopped on this device
+                </Text>
+              </Pressable>
+            ) : null}
             {job.cancelMessage ? (
               <Text className="mt-2 text-sm text-muted-foreground">{job.cancelMessage}</Text>
             ) : null}
@@ -474,13 +544,14 @@ export default function KaggleJobScreen() {
                 void (async () => {
                   try {
                     const sessionKey = (await readChatSessionKey(job.jobId)) ?? "kaggle-local";
+                    const modelId = live.model ?? job.task?.preset ?? "qwen4-35b-a3b-iq3";
                     await saveProviderKey(sessionKey);
                     setProvider({
                       baseUrl: live.endpoint,
-                      modelId: live.model ?? job.task?.preset ?? "qwen4-35b-a3b-iq3",
+                      modelId,
                     });
                     toast.show({
-                      message: "Connected chat to Kaggle Qwen4",
+                      message: `Connected chat to ${modelId}`,
                       symbol: "checkmark.circle",
                     });
                     router.push("/");

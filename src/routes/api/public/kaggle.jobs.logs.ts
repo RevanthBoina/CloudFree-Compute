@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/public/kaggle/jobs/logs")({
         name: "getKaggleJobLogs",
         summary:
           "Execution log of one run of the caller's own notebook, live while it runs and after it ends.",
+        public: true,
         input: KaggleJobTarget,
         output: KaggleLogs,
         handler: async ({ input }) => {
