@@ -21,6 +21,7 @@ describe("the model registry", () => {
       "gemma-4-26b-a4b-it-q8",
       "inkling-2-mini-q8",
       "ornith-1.5-35b-a3b-q5",
+      "agnes-3.1-flash-iq3",
     ]);
   });
 
@@ -53,6 +54,7 @@ describe("the model registry", () => {
       "gemma-4-26b-a4b-it-q8",
       "inkling-2-mini-q8",
       "ornith-1.5-35b-a3b-q5",
+      "agnes-3.1-flash-iq3",
     ]);
   });
 
@@ -152,6 +154,7 @@ describe("the 30 GB chat presets", () => {
       "Gemma 26B",
       "Inkling",
       "Ornith",
+      "Agnes",
     ]);
   });
 
@@ -166,6 +169,7 @@ describe("the 30 GB chat presets", () => {
       ["unsloth/gemma-4-26B-A4B-it-GGUF", "Q8_0"],
       ["unsloth/Inkling-2-Mini-GGUF", "UD-Q8_K_XL"],
       ["ornith-ai/Ornith-1.5-35B-A3B-GGUF", "Q5_K_M"],
+      ["Numaro/Agnes-3.1-Flash-NumaroQ-GGUF", "IQ3_S"],
     ]);
   });
 
